@@ -144,27 +144,15 @@
     // =========================================================================
     // 1. FIREBASE CONFIGURATION & STRICT PATH HELPERS
     // =========================================================================
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'sensoory-app-default';
-    let firebaseConfig = null;
-    try {
-      firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-    } catch (e) {
-      console.warn('Could not parse __firebase_config:', e);
-    }
-
-    let app = null;
-    let auth = null;
-    let db = null;
-    let firebaseReady = false;
-
-    if (firebaseConfig && firebaseConfig.apiKey) {
-      try {
-        app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        firebaseReady = true;
-      } catch (err) {
-        console.error('Firebase initialization error:', err);
+const firebaseConfig = {
+  apiKey: "AIzaSyCX4su8QHA7qop5Kyrx93nfpldHCh5rEQ8",
+  authDomain: "sensoory-95265.firebaseapp.com",
+  projectId: "sensoory-95265",
+  storageBucket: "sensoory-95265.firebasestorage.app",
+  messagingSenderId: "1029741250184",
+  appId: "1:1029741250184:web:fbc5dece5c9b12dd08413d",
+  measurementId: "G-53KVQR4SPR"
+};
       }
     }
 
