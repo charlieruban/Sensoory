@@ -1325,6 +1325,15 @@
     // 7. ROUTING & NAVIGATION
     // =========================================================================
 function navigate(route, params = {}) {
+  if (route === 'profile' && params.profileId && state.route !== 'profile') {
+    state.previousView = {
+      route: state.route,
+      experienceId: state.selectedExperienceId,
+      listId: state.selectedListId,
+      category: state.discoverCategory
+    };
+  }
+
   state.route = route;
   if (params.experienceId) state.selectedExperienceId = params.experienceId;
   if (params.listId) state.selectedListId = params.listId;
@@ -1333,6 +1342,21 @@ function navigate(route, params = {}) {
   state.searchFocused = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
   render();
+}
+
+function closeMemberProfile() {
+  state.selectedProfileId = null;
+  if (state.previousView && state.previousView.route) {
+    const prev = state.previousView;
+    state.previousView = null;
+    navigate(prev.route, {
+      experienceId: prev.experienceId,
+      listId: prev.listId,
+      category: prev.category
+    });
+  } else {
+    navigate('home');
+  }
 }
 
     function triggerSurpriseMe(openDirectly = false) {
@@ -3651,7 +3675,7 @@ function navigate(route, params = {}) {
     // 12. PUBLIC WINDOW CONTROLLER FOR INLINE HANDLERS
     // =========================================================================
     window.Sensoory = {
-      navigate,
+      navigate, closeMemberProfile,
       closeModal,
       openAuthModal,
       openReviewModal,
