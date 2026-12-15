@@ -25,14 +25,14 @@ jobs:
       - name: Bundle web files and offline assets into www/
         run: |
           mkdir -p www
-          for f in index.html manifest.json sw.js icon-512.png sensory-engine.js; do
+          for f in index.html manifest.json sw.js icon-512.png sensory-engine.js mobile-adaptive.css; do
             if [ -f "$f" ]; then cp "$f" www/; fi
           done
           if [ -d "assets" ]; then cp -r assets www/; fi
           echo "Bundled web files:"
           du -sh www/*
 
-      - name: Initialize Capacitor 8 Android shell
+      - name: Initialize Capacitor 8 Android shell with adaptive SystemBars
         run: |
           npm init -y
           npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
@@ -41,8 +41,18 @@ jobs:
             "appId": "com.sensoory.app",
             "appName": "Sensoory",
             "webDir": "www",
+            "backgroundColor": "#FAF9F5",
             "server": {
               "androidScheme": "https"
+            },
+            "plugins": {
+              "SystemBars": {
+                "insetsHandling": "css",
+                "initialViewportFitValueHint": "cover",
+                "style": "DARK",
+                "hidden": false,
+                "animation": "NONE"
+              }
             }
           }
           EOF
