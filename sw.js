@@ -1,8 +1,10 @@
-const CACHE_NAME = 'sensoory-v1';
+const CACHE_NAME = 'sensoory-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.json', '/icon-512.png']))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(['/', '/index.html', '/manifest.json', '/icon-512.png', '/sensory-engine.js'])
+    )
   );
   self.skipWaiting();
 });
