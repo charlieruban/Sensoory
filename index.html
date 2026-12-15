@@ -1324,16 +1324,16 @@
     // =========================================================================
     // 7. ROUTING & NAVIGATION
     // =========================================================================
-    function navigate(route, params = {}) {
-      state.route = route;
-      if (params.experienceId) state.selectedExperienceId = params.experienceId;
-      if (params.listId) state.selectedListId = params.listId;
-      if (params.profileId) state.selectedProfileId = params.profileId;
-      if (params.category) state.discoverCategory = params.category;
-      state.searchFocused = false;
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      render();
-    }
+function navigate(route, params = {}) {
+  state.route = route;
+  if (params.experienceId) state.selectedExperienceId = params.experienceId;
+  if (params.listId) state.selectedListId = params.listId;
+  if (route === 'profile') state.selectedProfileId = params.profileId || null;
+  if (params.category) state.discoverCategory = params.category;
+  state.searchFocused = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  render();
+}
 
     function triggerSurpriseMe(openDirectly = false) {
       const approved = state.experiences.filter((e) => e.status !== 'merged');
