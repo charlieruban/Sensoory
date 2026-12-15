@@ -1,0 +1,106 @@
+name: Build Sensoory iOS App (.ipa)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout Sensoory repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Bundle web files and offline assets into www/
+        run: |
+          mkdir -p www
+          for f in index.html manifest.json sw.js icon-512.png sensory-engine.js mobile-adaptive.css; do
+            if [ -f "$f" ]; then cp "$f" www/; fi
+          done
+          if [ -d "assets" ]; then cp -r assets www/; fi
+          echo "Bundled web files:"
+          du -sh www/*
+
+      - name: Initialize Capacitor 8 iOS shell
+        run: |
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.sensoory.app",
+            "appName": "Sensoory",
+            "webDir": "www",
+            "backgroundColor": "#FAF9F5",
+            "ios": {
+              "contentInset": "never",
+              "preferredContentMode": "mobile"
+            },
+            "plugins": {
+              "SystemBars": {
+                "insetsHandling": "css",
+                "initialViewportFitValueHint": "cover",
+                "style": "DARK",
+                "hidden": false,
+                "animation": "NONE"
+              }
+            }
+          }
+          EOF
+          npx cap add ios
+
+      - name: Generate Sensoory iOS icon and splash screen
+        continue-on-error: true
+        run: |
+          npm install --save-dev @capacitor/assets
+          mkdir -p cap-resources
+          cat << 'EOF' > cap-resources/logo.svg
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="1024" height="1024">
+            <rect width="64" height="64" fill="#FAF9F5"/>
+            <path d="M32 6C16.8 6 7.8 18.2 9.6 33.2C11.4 48.2 23.2 57.5 37.0 55.6C50.8 53.7 57.8 41.2 55.5 26.8C53.2 12.4 45.2 6 32 6Z" fill="#F6D978"/>
+            <path d="M31.0 16.2C21.2 16.2 15.8 24.3 17.0 33.5C18.2 42.7 26.0 48.1 35.1 46.9C44.2 45.7 48.8 37.7 47.2 28.5C45.6 19.3 39.8 16.2 31.0 16.2Z" fill="#E6C04D" fill-opacity="0.62"/>
+            <path d="M31.4 24.4C26.5 24.4 23.8 28.5 24.4 33.0C25.0 37.5 28.9 40.2 33.5 39.6C38.1 39.0 40.4 34.9 39.6 30.4C38.8 25.9 35.9 24.4 31.4 24.4Z" fill="#FAF9F5"/>
+          </svg>
+          EOF
+          npx capacitor-assets generate --ios --assetPath cap-resources --iconBackgroundColor '#FAF9F5' --iconBackgroundColorDark '#222222' --splashBackgroundColor '#FAF9F5' --splashBackgroundColorDark '#222222'
+
+      - name: Sync iOS project
+        run: npx cap sync ios
+
+      - name: Compile unsigned iOS app and package .ipa
+        run: |
+          if [ -f "ios/App/Podfile" ]; then
+            BUILD_TARGET="-workspace ios/App/App.xcworkspace"
+          else
+            BUILD_TARGET="-project ios/App/App.xcodeproj"
+          fi
+
+          xcodebuild \
+            $BUILD_TARGET \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-build" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+          APP_PATH="$RUNNER_TEMP/ios-build/Build/Products/Release-iphoneos/App.app"
+          mkdir -p ipa-staging/Payload
+          cp -R "$APP_PATH" ipa-staging/Payload/
+          cd ipa-staging
+          zip -qr ../Sensoory-iOS.ipa Payload
+          cd ..
+          ls -lh Sensoory-iOS.ipa
+
+      - name: Upload Sensoory iOS IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sensoory-iOS-IPA
+          path: Sensoory-iOS.ipa
