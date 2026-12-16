@@ -299,8 +299,7 @@
 
     const appId = 'sensoory-95265';
     // Admin access gate (also configure matching Firestore Security Rules for server-side enforcement)
-    const ADMIN_USERNAMES = ['charlieruban', 'thefledgemedia', 'sensoory', 'ruban', 'rubanrajasekaran'];
-    const ADMIN_EMAILS = ['sensooryapp@gmail.com', 'charlieruban@gmail.com', 'thefledgemedia@gmail.com'];
+    const ADMIN_EMAILS = ['gmtruban@gmail.com'];
 
     let app = null;
     let auth = null;
@@ -2187,13 +2186,11 @@
       return Boolean(state.user && !state.user.isAnonymous);
     }
 
-    function isAdminUser() {
-      if (!isSignedInMember()) return false;
-      if (state.userProfile?.role === 'admin') return true;
-      const uname = normalizeUsername(state.userProfile?.username || state.user?.displayName || '');
-      const email = String(state.user?.email || state.userProfile?.email || '').trim().toLowerCase();
-      return ADMIN_USERNAMES.includes(uname) || ADMIN_EMAILS.includes(email);
-    }
+   function isAdminUser() {
+  if (!isSignedInMember()) return false;
+  const email = String(state.user?.email || state.userProfile?.email || '').trim().toLowerCase();
+  return ADMIN_EMAILS.includes(email);
+}
 
     function normalizeUsername(raw) {
       return String(raw || '').trim().toLowerCase();
