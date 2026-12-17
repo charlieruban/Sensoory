@@ -368,6 +368,32 @@ async function main() {
     sitemapUrls.push({ loc: `${SITE_URL}/lists/${l._slug}`, priority: '0.8', changefreq: 'weekly' });
   }
 
+  // 5b. Country Discovery pages (/countries/<slug>/index.html)
+  const countryPages = extractJsonArray(templateHtml, 'COUNTRY_PAGES');
+  for (const cp of countryPages) {
+    const cSlug = cp.slug;
+    const cItems = (cp.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
+    const itemsHtml = cItems.map((x) => `<li><a href="/experience/${esc(x.slug || slugify(x.title))}">${esc(x.title)}</a></li>`).join('\n      ');
+    const relHtml = (cp.related || []).map((sl) => {
+      const rc = countryPages.find((z) => z.slug === sl);
+      return rc ? `<li><a href="/countries/${esc(rc.slug)}">${esc(rc.name)}</a></li>` : '';
+    }).filter(Boolean).join('\n      ');
+    writeFile(`countries/${cSlug}/index.html`, injectSeo(templateHtml, {
+      title: `${cp.name} Experiences — Sensoory`,
+      description: cp.intro || `Human experiences to feel in ${cp.name} on Sensoory.`,
+      canonicalUrl: `${SITE_URL}/countries/${cSlug}`,
+      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / <a href="/experiences">Experiences</a></nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(cp.name)} Experiences</h1>
+    <p>${esc(cp.intro || '')}</p>
+    <p><strong>Seasons:</strong> ${esc(cp.seasonNote || '')}</p>
+    <section><h2>Top Experiences in ${esc(cp.name)}</h2><ul>${itemsHtml}</ul></section>
+    <section><h2>Related Countries</h2><ul>${relHtml}</ul></section>
+  </main>`
+    }));
+    sitemapUrls.push({ loc: `${SITE_URL}/countries/${cSlug}`, priority: '0.85', changefreq: 'weekly' });
+  }
+
   // 6. Public Member Profile pages (/members/<username>/index.html)
   for (const u of publicMembers) {
     const uname = String(u.username).trim();
