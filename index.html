@@ -230,6 +230,83 @@
     body, header, footer, nav, section, article, input, textarea, select {
       transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     }
+    /* =========================================================================
+       DAILY MOOD HERO BANNER (soft right/bottom photographic fade)
+       ========================================================================= */
+    .hero-mood-card {
+      background-color: #FAF9F5;
+    }
+    html.dark .hero-mood-card {
+      background-color: #1E1E1C !important;
+    }
+    .hero-mood-media {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .hero-mood-picture {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hero-mood-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: right bottom;
+      opacity: 0;
+      transition: opacity 0.6s ease-out;
+    }
+    .hero-mood-img.is-loaded {
+      opacity: 0.72;
+    }
+    .hero-mood-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(90deg, #FAF9F5 0%, #FAF9F5 36%, rgba(250, 249, 245, 0.86) 56%, rgba(250, 249, 245, 0.28) 82%, rgba(250, 249, 245, 0.08) 100%),
+        linear-gradient(0deg, rgba(250, 249, 245, 0.0) 0%, rgba(250, 249, 245, 0.14) 55%, rgba(250, 249, 245, 0.42) 100%);
+    }
+    @media (max-width: 639px) {
+      .hero-mood-media {
+        top: 38%;
+        left: 0;
+        right: 0;
+        bottom: 0;
+      }
+      .hero-mood-img {
+        object-position: right bottom;
+      }
+      .hero-mood-img.is-loaded {
+        opacity: 0.55;
+      }
+      .hero-mood-overlay {
+        background:
+          linear-gradient(180deg, #FAF9F5 0%, rgba(250, 249, 245, 0.78) 28%, rgba(250, 249, 245, 0.22) 72%, rgba(250, 249, 245, 0.10) 100%),
+          linear-gradient(90deg, rgba(250, 249, 245, 0.68) 0%, rgba(250, 249, 245, 0.15) 60%, rgba(250, 249, 245, 0.0) 100%);
+      }
+    }
+    html.dark .hero-mood-img.is-loaded {
+      opacity: 0.42;
+    }
+    html.dark .hero-mood-overlay {
+      background:
+        linear-gradient(90deg, #1E1E1C 0%, #1E1E1C 38%, rgba(30, 30, 28, 0.88) 58%, rgba(30, 30, 28, 0.48) 82%, rgba(30, 30, 28, 0.28) 100%),
+        linear-gradient(0deg, rgba(30, 30, 28, 0.18) 0%, rgba(30, 30, 28, 0.42) 60%, rgba(30, 30, 28, 0.68) 100%);
+    }
+    @media (max-width: 639px) {
+      html.dark .hero-mood-overlay {
+        background:
+          linear-gradient(180deg, #1E1E1C 0%, rgba(30, 30, 28, 0.86) 32%, rgba(30, 30, 28, 0.48) 76%, rgba(30, 30, 28, 0.32) 100%);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-mood-img {
+        transition: none !important;
+      }
+    }
   </style>
   <link rel="manifest" href="/manifest.json" />
   <script>
@@ -238,6 +315,21 @@
     }
   </script>
   <link rel="stylesheet" href="/mobile-adaptive.css" />
+  <script>
+    (function preloadTodayHeroBanner() {
+      try {
+        const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+        const day = days[new Date().getDay()] || 'thursday';
+        const isMobile = window.matchMedia && window.matchMedia('(max-width: 639px)').matches;
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.type = 'image/webp';
+        link.href = `/banners/${day}${isMobile ? '-mobile' : ''}.webp`;
+        document.head.appendChild(link);
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="min-h-screen flex flex-col pb-20 md:pb-0 selection:bg-[#F6D978] selection:text-[#222222]">
 
@@ -6559,6 +6651,21 @@
     // =========================================================================
     // 10. VIEW RENDERERS (HOME, ARCHIVE, DETAIL, REVIEW, LISTS, SHOWDOWNS, MEMBERS, ACTIVITY, PROFILE, GUIDELINES, ADMIN)
     // =========================================================================
+    const DAILY_MOOD_BANNERS = {
+      0: { key: 'sunday',    label: 'Sunday',    alt: 'Quiet rooftop terrace at evening beneath a soft dusk sky' },
+      1: { key: 'monday',    label: 'Monday',    alt: 'Raindrops on a window in soft grey-gold light' },
+      2: { key: 'tuesday',   label: 'Tuesday',   alt: 'Golden sunset over soft green grass' },
+      3: { key: 'wednesday', label: 'Wednesday', alt: 'Train window passing quietly through green fields' },
+      4: { key: 'thursday',  label: 'Thursday',  alt: 'Soft kitchen morning light with gentle steam rising' },
+      5: { key: 'friday',    label: 'Friday',    alt: 'Calm sea horizon at dusk' },
+      6: { key: 'saturday',  label: 'Saturday',  alt: 'Warm home light capturing a cozy weekend evening' }
+    };
+
+    function getTodayMoodBanner() {
+      const dayIdx = new Date().getDay();
+      return DAILY_MOOD_BANNERS[dayIdx] || DAILY_MOOD_BANNERS[4];
+    }
+
     function renderHomeView() {
       const approved = state.experiences.filter(isPublicExperience);
       const withStats = approved.map((e) => ({ exp: e, st: getExperienceStats(e) }));
@@ -6606,9 +6713,28 @@
 
       return `
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 space-y-12 animate-view">
-          <!-- Hero Section (P1.1 Sensoory Core Loop) -->
-          <section class="bg-white border border-[#EAE8E1] rounded-3xl p-7 sm:p-11 shadow-editorial relative overflow-hidden">
-            <div class="max-w-2xl relative z-10">
+          <!-- Hero Section (P1.1 Sensoory Core Loop + Daily Mood Banner) -->
+          ${(() => {
+            const mood = getTodayMoodBanner();
+            return `
+          <section class="hero-mood-card border border-[#EAE8E1] rounded-3xl p-7 sm:p-11 shadow-editorial relative overflow-hidden" data-mood-day="${mood.key}">
+            <div class="hero-mood-media" aria-hidden="true">
+              <picture class="hero-mood-picture">
+                <source media="(max-width: 639px)" srcset="/banners/${mood.key}-mobile.webp" type="image/webp" />
+                <img
+                  src="/banners/${mood.key}.webp"
+                  alt="${escapeHtml(mood.alt)}"
+                  loading="lazy"
+                  decoding="async"
+                  onload="this.classList.add('is-loaded')"
+                  onerror="this.style.display='none'"
+                  class="hero-mood-img"
+                />
+              </picture>
+              <div class="hero-mood-overlay"></div>
+            </div>
+            <div class="max-w-2xl relative z-10">`;
+          })()}
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FDF7DF] border border-[#F6D978] text-xs font-semibold text-[#6A5308] mb-4">
                 <span class="w-2 h-2 rounded-full bg-[#E6C04D]"></span>
                 <span>Anything worth experiencing is worth reviewing</span>
@@ -6633,9 +6759,6 @@
               </div>
             </div>
 
-            <div class="hidden lg:block absolute -right-10 -bottom-12 opacity-90 pointer-events-none">
-              ${renderSensooryLogo('w-72 h-72')}
-            </div>
           </section>
 
           <!-- Category Quick Pills (Full labels, clean horizontal scroll on mobile — P0.6) -->
