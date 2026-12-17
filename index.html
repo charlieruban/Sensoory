@@ -6222,6 +6222,292 @@
       `;
     }
 
+    // =========================================================================
+    // PHASE 3: MEMORIES — ON THIS DAY (Private by default, leap-day safe, care controls)
+    // =========================================================================
+    function getMemoriesPrefs() {
+      const defaults = { enabled: true, snoozeUntil: '', hiddenIds: [], optInNotify: false };
+      try {
+        const raw = localStorage.getItem('sensoory_memories_prefs');
+        if (!raw) return defaults;
+        const parsed = JSON.parse(raw);
+        return {
+          enabled: parsed.enabled !== false,
+          snoozeUntil: typeof parsed.snoozeUntil === 'string' ? parsed.snoozeUntil : '',
+          hiddenIds: Array.isArray(parsed.hiddenIds) ? parsed.hiddenIds : [],
+          optInNotify: Boolean(parsed.optInNotify)
+        };
+      } catch (e) {
+        return defaults;
+      }
+    }
+
+    function saveMemoriesPrefs(prefs) {
+      try {
+        localStorage.setItem('sensoory_memories_prefs', JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    function isLeapYear(y) {
+      return (y % 4 === 0 && y % 100 !== 0) || (y % 400 === 0);
+    }
+
+    function parseMemoryDate(raw) {
+      if (!raw) return null;
+      if (typeof raw === 'number') {
+        const d = new Date(raw);
+        return Number.isNaN(d.getTime()) ? null : { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+      }
+      const s = String(raw).trim();
+      const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return { y: Number(iso[1]), m: Number(iso[2]), d: Number(iso[3]) };
+      const d = new Date(s);
+      return Number.isNaN(d.getTime()) ? null : { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+    }
+
+    function getOnThisDayMemories(uid) {
+      if (!uid) return { groups: [], totalCount: 0, snoozed: false, disabled: false };
+      const prefs = getMemoriesPrefs();
+      const now = new Date();
+      const todayY = now.getFullYear();
+      const todayM = now.getMonth() + 1;
+      const todayD = now.getDate();
+      const todayIso = `${todayY}-${String(todayM).padStart(2, '0')}-${String(todayD).padStart(2, '0')}`;
+      const isSnoozed = Boolean(prefs.snoozeUntil && prefs.snoozeUntil >= todayIso);
+      if (!prefs.enabled) return { groups: [], totalCount: 0, snoozed: false, disabled: true };
+      if (isSnoozed) return { groups: [], totalCount: 0, snoozed: true, snoozeUntil: prefs.snoozeUntil, disabled: false };
+
+      const hiddenSet = new Set(prefs.hiddenIds || []);
+      const seenKeys = new Set();
+      const rawMatches = [];
+      const nonLeapToday = !isLeapYear(todayY);
+
+      const checkDateMatch = (pd) => {
+        if (!pd || pd.y >= todayY) return { match: false, leapLabel: '' };
+        if (pd.m === todayM && pd.d === todayD) return { match: true, leapLabel: '' };
+        // Leap day graceful handling: show Feb 29 memories on Feb 28 (or Mar 1) in non-leap years
+        if (nonLeapToday && pd.m === 2 && pd.d === 29 && ((todayM === 2 && todayD === 28) || (todayM === 3 && todayD === 1))) {
+          return { match: true, leapLabel: `Logged on leap day (Feb 29, ${pd.y})` };
+        }
+        return { match: false, leapLabel: '' };
+      };
+
+      // 1. Diary entries first (prefer dateExperienced over createdAt)
+      state.diaryEntries
+        .filter((d) => d.userId === uid)
+        .forEach((d) => {
+          if (hiddenSet.has(d.id)) return;
+          const dateSource = d.dateExperienced || d.createdAt;
+          const dateLabel = d.dateExperienced ? 'Date experienced' : 'Date logged';
+          const pd = parseMemoryDate(dateSource);
+          const { match, leapLabel } = checkDateMatch(pd);
+          if (!match) return;
+          const cid = resolveCanonicalExpId(d.experienceId);
+          const exp = state.experiences.find((e) => e.id === cid);
+          if (!exp) return;
+          seenKeys.add(`${pd.y}_${cid}`);
+          rawMatches.push({
+            id: d.id,
+            source: 'diary',
+            year: pd.y,
+            yearsAgo: todayY - pd.y,
+            exp,
+            rating: d.rating || null,
+            text: d.notes || d.review || d.content || '',
+            dateStr: d.dateExperienced || formatExactDate(d.createdAt),
+            dateLabel,
+            leapLabel,
+            who: d.who || d.company || '',
+            where: d.where || d.location || '',
+            isPrivate: d.visibility === 'private'
+          });
+        });
+
+      // 2. Past reviews if not already represented by a diary entry for the same year & experience
+      state.reviews
+        .filter((r) => r.userId === uid)
+        .forEach((r) => {
+          if (hiddenSet.has(r.id)) return;
+          const pd = parseMemoryDate(r.dateExperienced || r.createdAt);
+          const { match, leapLabel } = checkDateMatch(pd);
+          if (!match) return;
+          const cid = resolveCanonicalExpId(r.experienceId);
+          if (seenKeys.has(`${pd.y}_${cid}`)) return;
+          const exp = state.experiences.find((e) => e.id === cid);
+          if (!exp) return;
+          seenKeys.add(`${pd.y}_${cid}`);
+          rawMatches.push({
+            id: r.id,
+            source: 'review',
+            year: pd.y,
+            yearsAgo: todayY - pd.y,
+            exp,
+            rating: r.rating || null,
+            text: r.content || '',
+            dateStr: r.dateExperienced || formatExactDate(r.createdAt),
+            dateLabel: r.dateExperienced ? 'Date experienced' : 'Date logged',
+            leapLabel,
+            who: r.who || '',
+            where: r.where || '',
+            isPrivate: r.visibility === 'private'
+          });
+        });
+
+      // Group by year descending with warm headings
+      const byYear = new Map();
+      rawMatches.sort((a, b) => b.year - a.year).forEach((m) => {
+        if (!byYear.has(m.year)) byYear.set(m.year, []);
+        byYear.get(m.year).push(m);
+      });
+
+      const groups = Array.from(byYear.entries()).map(([yr, items]) => {
+        const ago = todayY - yr;
+        const heading = ago === 1 ? 'One year ago today' : ago === 2 ? 'Two years ago today' : `On this day in ${yr}`;
+        return { year: yr, yearsAgo: ago, heading, items };
+      });
+
+      return { groups, totalCount: rawMatches.length, snoozed: false, disabled: false };
+    }
+
+    function openShareMemoryModal(memoryId) {
+      if (!isSignedInMember()) return;
+      const { groups } = getOnThisDayMemories(state.user.uid);
+      let mem = null;
+      for (const g of groups) {
+        const f = g.items.find((it) => it.id === memoryId);
+        if (f) { mem = f; break; }
+      }
+      if (!mem) { showToast('Memory not found.', 'error'); return; }
+      const root = document.getElementById('modal-root');
+      let includePrivate = !mem.isPrivate;
+
+      const draw = () => {
+        const displayText = includePrivate ? (mem.text || '') : '';
+        root.innerHTML = `
+          <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#222222]/45 backdrop-blur-sm animate-view" onclick="if(event.target===this) window.Sensoory.closeModal()">
+            <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-float border border-[#EAE8E1] space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg text-[#222222]">Share Memory Card</h3>
+                <button type="button" onclick="window.Sensoory.closeModal()" class="p-1.5 rounded-full hover:bg-[#FAF9F5] text-[#858585]"><i data-lucide="x" class="w-4 h-4"></i></button>
+              </div>
+              <div class="rounded-2xl bg-[#FAF9F5] border border-[#F6D978] p-5 space-y-2.5">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">On this day in ${mem.year} · Sensoory</p>
+                <p class="font-display font-extrabold text-lg text-[#222222] leading-snug">${escapeHtml(mem.exp.title)}</p>
+                ${mem.rating ? `<div class="flex items-center gap-1.5">${renderStarsDisplay(mem.rating, 14, mem.id)}<span class="text-xs font-bold text-[#6A5308]">${Number(mem.rating).toFixed(1)}</span></div>` : ''}
+                ${displayText ? `<p class="text-xs text-[#444444] leading-relaxed italic">"${escapeHtml(displayText.slice(0, 260))}"</p>` : `<p class="text-[11px] text-[#858585] italic">Private note excluded from share card.</p>`}
+                <p class="text-[11px] text-[#858585] pt-1">${escapeHtml(mem.dateLabel)}: ${escapeHtml(mem.dateStr)}</p>
+              </div>
+              ${mem.isPrivate ? `
+                <label class="flex items-center gap-2 text-xs text-[#555555] cursor-pointer">
+                  <input type="checkbox" id="mem-share-include-private" ${includePrivate ? 'checked' : ''} class="accent-[#222222]" />
+                  <span>Include my private diary text on this shared card</span>
+                </label>
+              ` : ''}
+              <div class="flex gap-2">
+                <button type="button" id="mem-copy-share-btn" class="flex-1 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">Copy Share Text & Link</button>
+                <button type="button" onclick="window.Sensoory.closeModal()" class="px-4 py-2.5 rounded-xl border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Close</button>
+              </div>
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+        const cb = document.getElementById('mem-share-include-private');
+        if (cb) cb.onchange = () => { includePrivate = cb.checked; draw(); };
+        const copyBtn = document.getElementById('mem-copy-share-btn');
+        if (copyBtn) copyBtn.onclick = async () => {
+          const shareUrl = `https://sensoory.com/experience/${encodeURIComponent(mem.exp.slug || mem.exp.id)}`;
+          const shareText = `${mem.yearsAgo === 1 ? 'One year ago today' : `On this day in ${mem.year}`}: ${mem.exp.title}${mem.rating ? ` (${Number(mem.rating).toFixed(1)}★)` : ''}${displayText ? `\n"${displayText.slice(0, 260)}"` : ''}\n${shareUrl}`;
+          try { await navigator.clipboard.writeText(shareText); showToast('Memory card text & link copied!'); } catch (e) { showToast('Copied to share!'); }
+          closeModal();
+        };
+      };
+      draw();
+    }
+
+    function renderMemoriesPanelHtml(isOwn) {
+      if (!isOwn) return '';
+      const prefs = getMemoriesPrefs();
+      const data = getOnThisDayMemories(state.user.uid);
+      const snoozeControls = `
+        <div class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2 text-[#555555]">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-[#6A5308]"></i>
+            <span>Memories are <strong>private to you</strong> by default.</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.Sensoory.toggleMemoriesEnabled()" class="px-3 py-1.5 rounded-xl border border-[#EAE8E1] bg-white hover:border-[#222222] font-semibold text-[#222222]">
+              ${prefs.enabled ? 'Turn Memories Off' : 'Turn Memories On'}
+            </button>
+            ${prefs.enabled ? `
+              <select onchange="if(this.value) window.Sensoory.snoozeMemories(this.value)" class="px-2.5 py-1.5 rounded-xl border border-[#EAE8E1] bg-white text-xs font-semibold text-[#222222]">
+                <option value="">Snooze...</option>
+                <option value="7">Snooze 7 days</option>
+                <option value="30">Snooze 30 days</option>
+                <option value="clear">Clear snooze</option>
+              </select>
+            ` : ''}
+          </div>
+        </div>
+      `;
+
+      if (data.disabled) {
+        return `<div class="space-y-4">${snoozeControls}<div class="bg-white border border-[#EAE8E1] rounded-2xl p-8 text-center text-sm text-[#858585]">Memories are turned off. You can turn them back on anytime above.</div></div>`;
+      }
+      if (data.snoozed) {
+        return `<div class="space-y-4">${snoozeControls}<div class="bg-white border border-[#EAE8E1] rounded-2xl p-8 text-center text-sm text-[#858585]">Memories are snoozed until <strong>${escapeHtml(data.snoozeUntil)}</strong>.</div></div>`;
+      }
+      if (data.totalCount === 0) {
+        return `
+          <div class="space-y-4">
+            ${snoozeControls}
+            <div class="bg-white border border-[#EAE8E1] rounded-3xl p-10 text-center space-y-2 shadow-editorial">
+              <p class="font-display font-bold text-lg text-[#222222]">No memories from this date yet.</p>
+              <p class="text-sm text-[#858585]">Log one feeling today, and future you will thank you.</p>
+              <button type="button" onclick="window.Sensoory.openReviewModal()" class="mt-3 px-5 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">+ Log Today's Feeling</button>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-6">
+          ${snoozeControls}
+          ${data.groups.map((g) => `
+            <div class="space-y-3">
+              <h3 class="font-display font-bold text-base text-[#222222]">${escapeHtml(g.heading)}</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${g.items.map((m) => `
+                  <article class="bg-white border border-[#EAE8E1] rounded-2xl p-5 shadow-editorial space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <a href="/experience/${encodeURIComponent(m.exp.slug || m.exp.id)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${m.exp.id}' })" class="font-display font-bold text-sm text-[#222222] hover:underline">${escapeHtml(m.exp.title)}</a>
+                        <p class="text-[11px] text-[#858585] mt-0.5">${escapeHtml(m.dateLabel)}: ${escapeHtml(m.dateStr)}${m.leapLabel ? ` · <span class="text-[#6A5308] font-semibold">${escapeHtml(m.leapLabel)}</span>` : ''}</p>
+                      </div>
+                      ${m.rating ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#FDF7DF] text-[#6A5308] border border-[#F6D978]">${Number(m.rating).toFixed(1)}★</span>` : ''}
+                    </div>
+                    ${m.text ? `<p class="text-xs text-[#444444] leading-relaxed">${escapeHtml(m.text)}</p>` : ''}
+                    ${(m.who || m.where || m.isPrivate) ? `
+                      <div class="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                        ${m.where ? `<span class="px-2 py-0.5 rounded-full bg-[#FAF9F5] border border-[#EAE8E1] text-[#555555]">Where: ${escapeHtml(m.where)}</span>` : ''}
+                        ${m.who ? `<span class="px-2 py-0.5 rounded-full bg-[#FAF9F5] border border-[#EAE8E1] text-[#555555]">Who: ${escapeHtml(m.who)}</span>` : ''}
+                        ${m.isPrivate ? `<span class="px-2 py-0.5 rounded-full bg-[#FAF9F5] border border-[#EAE8E1] text-[#6A5308]">Private</span>` : ''}
+                      </div>
+                    ` : ''}
+                    <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#EAE8E1]">
+                      <button type="button" onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${m.exp.id}' })" class="px-2.5 py-1 rounded-lg bg-[#FAF9F5] border border-[#EAE8E1] text-[11px] font-semibold text-[#222222]">View</button>
+                      <button type="button" onclick="window.Sensoory.openReviewModal('${m.exp.id}')" class="px-2.5 py-1 rounded-lg bg-[#F6D978] text-[11px] font-bold text-[#222222]">Log Again / How does this feel now?</button>
+                      <button type="button" onclick="window.Sensoory.openShareMemoryModal('${m.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-[#EAE8E1] text-[11px] font-semibold text-[#222222]">Share</button>
+                      <button type="button" onclick="window.Sensoory.hideMemory('${m.id}')" class="ml-auto px-2 py-1 rounded-lg text-[11px] text-[#858585] hover:text-red-600">Hide</button>
+                    </div>
+                  </article>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
     function renderHomeView() {
       const approved = state.experiences.filter(isPublicExperience);
       const withStats = approved.map((e) => ({ exp: e, st: getExperienceStats(e) }));
@@ -6331,6 +6617,21 @@
               `).join('')}
             </div>
           </section>
+
+          ${(() => {
+            if (!isSignedInMember()) return '';
+            const mData = getOnThisDayMemories(state.user.uid);
+            if (!mData.totalCount) return '';
+            return `
+              <section class="bg-[#FDF7DF] border border-[#F6D978] rounded-3xl px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">Private Memories · On This Day</p>
+                  <p class="font-display font-bold text-sm text-[#222222] mt-0.5">You have ${pluralize(mData.totalCount, 'memory', 'memories')} from this date in past years.</p>
+                </div>
+                <button type="button" onclick="window.Sensoory.navigate('profile', { tab: 'memories' })" class="px-4 py-2 rounded-xl bg-[#222222] text-white text-xs font-display font-bold">Open Memories →</button>
+              </section>
+            `;
+          })()}
 
           <!-- Where are you going? Country Discovery Row (Phase 2) -->
           <section>
@@ -8186,6 +8487,7 @@
         { id: 'activity', label: 'Activity', count: profileActivity.length },
         { id: 'tried', label: 'Tried', count: stats.triedCount },
         { id: 'diary', label: 'Diary', count: allDiary.length },
+        ...(isOwn ? [{ id: 'memories', label: 'Memories', count: getOnThisDayMemories(state.user.uid).totalCount }] : []),
         { id: 'reviews', label: 'Reviews', count: myReviews.length },
         { id: 'want', label: 'Want to Try', count: stats.wantCount },
         { id: 'lists', label: 'Lists', count: myLists.length },
@@ -8339,7 +8641,7 @@
 
           <!-- Active Profile Tab Panel -->
           <section>
-            ${state.profileTab === 'diary' ? `
+            ${state.profileTab === 'memories' ? renderMemoriesPanelHtml(isOwn) : state.profileTab === 'diary' ? `
               ${!diaryVisible ? `
                 <div class="bg-white border border-[#EAE8E1] rounded-2xl p-8 text-center text-sm text-[#858585]">This member's diary is set to private.</div>
               ` : `
@@ -8981,6 +9283,35 @@
       openAdminEditListModal,
       openTargetReportsModal,
       openShareCardModal,
+      openShareMemoryModal,
+      hideMemory(id) {
+        const prefs = getMemoriesPrefs();
+        if (!prefs.hiddenIds.includes(id)) prefs.hiddenIds.push(id);
+        saveMemoriesPrefs(prefs);
+        render();
+        showToast('Memory hidden from On This Day.');
+      },
+      snoozeMemories(val) {
+        const prefs = getMemoriesPrefs();
+        if (val === 'clear') {
+          prefs.snoozeUntil = '';
+          showToast('Memories snooze cleared.');
+        } else {
+          const days = Number(val) || 7;
+          const d = new Date(Date.now() + days * 86400000);
+          prefs.snoozeUntil = d.toISOString().slice(0, 10);
+          showToast(`Memories snoozed until ${prefs.snoozeUntil}.`);
+        }
+        saveMemoriesPrefs(prefs);
+        render();
+      },
+      toggleMemoriesEnabled() {
+        const prefs = getMemoriesPrefs();
+        prefs.enabled = !prefs.enabled;
+        saveMemoriesPrefs(prefs);
+        render();
+        showToast(prefs.enabled ? 'Memories turned on.' : 'Memories turned off.');
+      },
       triggerSurpriseMe,
       toggleTried,
       toggleWantToTry,
