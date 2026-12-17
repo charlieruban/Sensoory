@@ -1,18 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-53KVQR4SPR"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-53KVQR4SPR');
-</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FAF9F5" id="theme-color-meta" />
   <meta name="description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it. Anything worth experiencing is worth reviewing on Sensoory." id="meta-description" />
+  <link rel="canonical" href="https://sensoory.com/" id="canonical-link" />
+  <meta property="og:site_name" content="Sensoory" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Sensoory — Anything worth experiencing is worth reviewing" id="og-title" />
+  <meta property="og:description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it." id="og-description" />
+  <meta property="og:url" content="https://sensoory.com/" id="og-url" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sensoory — Anything worth experiencing is worth reviewing" id="twitter-title" />
+  <meta name="twitter:description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it." id="twitter-description" />
   <title>Sensoory — Anything worth experiencing is worth reviewing</title>
   <script>
     (function applyInitialTheme() {
@@ -230,13 +231,13 @@
       transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
     }
   </style>
-  <link rel="manifest" href="./manifest.json" />
+  <link rel="manifest" href="/manifest.json" />
   <script>
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js');
+      navigator.serviceWorker.register('/sw.js');
     }
   </script>
-  <link rel="stylesheet" href="./mobile-adaptive.css" />
+  <link rel="stylesheet" href="/mobile-adaptive.css" />
 </head>
 <body class="min-h-screen flex flex-col pb-20 md:pb-0 selection:bg-[#F6D978] selection:text-[#222222]">
 
@@ -2432,6 +2433,19 @@
       document.title = title;
       const metaDesc = document.getElementById('meta-description');
       if (metaDesc) metaDesc.setAttribute('content', desc);
+      const canonicalUrl = `https://sensoory.com${buildPathForCurrentState()}`;
+      const canonEl = document.getElementById('canonical-link');
+      if (canonEl) canonEl.setAttribute('href', canonicalUrl);
+      const ogTitle = document.getElementById('og-title');
+      if (ogTitle) ogTitle.setAttribute('content', title);
+      const ogDesc = document.getElementById('og-description');
+      if (ogDesc) ogDesc.setAttribute('content', desc);
+      const ogUrl = document.getElementById('og-url');
+      if (ogUrl) ogUrl.setAttribute('content', canonicalUrl);
+      const twTitle = document.getElementById('twitter-title');
+      if (twTitle) twTitle.setAttribute('content', title);
+      const twDesc = document.getElementById('twitter-description');
+      if (twDesc) twDesc.setAttribute('content', desc);
     }
 
     function showToast(message, type = 'info') {
@@ -3397,37 +3411,41 @@
     // =========================================================================
     let isSyncingHash = false;
 
-    function buildHashForCurrentState() {
+    function buildPathForCurrentState() {
       if (state.route === 'experience-detail' && state.selectedExperienceId) {
         const cid = resolveCanonicalExpId(state.selectedExperienceId);
         const exp = state.experiences.find((e) => e.id === cid || e.slug === cid);
-        return `#e/${encodeURIComponent(exp?.slug || cid)}`;
+        return `/experience/${encodeURIComponent(exp?.slug || cid)}`;
       }
       if (state.route === 'review-detail' && state.selectedReviewId) {
-        return `#review/${encodeURIComponent(state.selectedReviewId)}`;
+        return `/review/${encodeURIComponent(state.selectedReviewId)}`;
       }
       if (state.route === 'list-detail' && state.selectedListId) {
-        return `#list/${encodeURIComponent(state.selectedListId)}`;
+        const lst = state.lists.find((l) => l.id === state.selectedListId || slugify(l.title) === state.selectedListId);
+        const listSlug = lst ? (lst.slug || slugify(lst.title) || lst.id) : state.selectedListId;
+        return `/lists/${encodeURIComponent(listSlug)}`;
       }
       if (state.route === 'profile' && state.selectedProfileId) {
         const u = state.usersMap[state.selectedProfileId];
-        return `#u/${encodeURIComponent(u?.username || state.selectedProfileId)}`;
+        return `/members/${encodeURIComponent(u?.username || state.selectedProfileId)}`;
       }
       if (state.route && state.route !== 'home') {
-        return `#${encodeURIComponent(state.route)}`;
+        return `/${encodeURIComponent(state.route)}`;
       }
-      return '';
+      return '/';
     }
 
-    function syncLocationHash() {
+    function syncLocationHash(push = false) {
       try {
-        const targetHash = buildHashForCurrentState();
-        if (window.location.hash !== targetHash) {
+        const targetPath = buildPathForCurrentState();
+        const nextUrl = `${targetPath}${window.location.search || ''}`;
+        if (`${window.location.pathname}${window.location.search || ''}` !== nextUrl || window.location.hash) {
           isSyncingHash = true;
-          const nextUrl = targetHash
-            ? `${window.location.pathname}${window.location.search}${targetHash}`
-            : `${window.location.pathname}${window.location.search}`;
-          window.history.replaceState(null, '', nextUrl);
+          if (push) {
+            window.history.pushState(null, '', nextUrl);
+          } else {
+            window.history.replaceState(null, '', nextUrl);
+          }
           setTimeout(() => { isSyncingHash = false; }, 0);
         }
       } catch (e) {
@@ -3437,28 +3455,55 @@
 
     function applyRouteFromLocation(shouldRender = true) {
       const rawHash = (window.location.hash || '').replace(/^#\/?/, '').trim();
+      const rawPath = (window.location.pathname || '/').replace(/^\/+|\/+$/g, '').trim();
       const params = new URLSearchParams(window.location.search || '');
       const queryExp = params.get('e') || params.get('experience');
-      const queryList = params.get('list');
-      const queryUser = params.get('u') || params.get('user');
+      const queryList = params.get('list') || params.get('lists');
+      const queryUser = params.get('u') || params.get('user') || params.get('members');
       const queryReview = params.get('review');
 
       let expToken = null, listToken = null, userToken = null, reviewToken = null, simpleRoute = null;
+      let cameFromLegacyHash = false;
 
-      if (rawHash.startsWith('e/') || rawHash.startsWith('experience/')) {
-        expToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
-      } else if (rawHash.startsWith('review/')) {
-        reviewToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
-      } else if (rawHash.startsWith('list/')) {
-        listToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
-      } else if (rawHash.startsWith('u/') || rawHash.startsWith('user/') || rawHash.startsWith('profile/')) {
-        userToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
-      } else if (['experiences', 'discover', 'lists', 'activity', 'profile', 'members', 'showdowns', 'guidelines', 'moderation', 'home'].includes(rawHash)) {
-        simpleRoute = rawHash;
-      } else if (queryExp) expToken = queryExp;
-      else if (queryReview) reviewToken = queryReview;
-      else if (queryList) listToken = queryList;
-      else if (queryUser) userToken = queryUser;
+      // 1. Backwards compatibility for old #hash links (e.g. /#e/slug, /#lists/slug, /#members/username)
+      if (rawHash) {
+        cameFromLegacyHash = true;
+        if (rawHash.startsWith('e/') || rawHash.startsWith('experience/')) {
+          expToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
+        } else if (rawHash.startsWith('review/')) {
+          reviewToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
+        } else if (rawHash.startsWith('list/') || rawHash.startsWith('lists/')) {
+          listToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
+        } else if (rawHash.startsWith('u/') || rawHash.startsWith('user/') || rawHash.startsWith('profile/') || rawHash.startsWith('members/')) {
+          userToken = decodeURIComponent(rawHash.split('/').slice(1).join('/'));
+        } else if (['experiences', 'discover', 'lists', 'activity', 'profile', 'members', 'showdowns', 'guidelines', 'moderation', 'home'].includes(rawHash)) {
+          simpleRoute = rawHash;
+        }
+      }
+
+      // 2. Clean pathname URLs (/experience/slug, /lists/slug, /members/username)
+      if (!expToken && !listToken && !userToken && !reviewToken && !simpleRoute && rawPath && rawPath !== 'index.html') {
+        const cleanPath = rawPath.replace(/\/index\.html$/i, '');
+        if (cleanPath.startsWith('experience/') || cleanPath.startsWith('e/')) {
+          expToken = decodeURIComponent(cleanPath.split('/').slice(1).join('/'));
+        } else if (cleanPath.startsWith('review/')) {
+          reviewToken = decodeURIComponent(cleanPath.split('/').slice(1).join('/'));
+        } else if (cleanPath.startsWith('lists/') || cleanPath.startsWith('list/')) {
+          listToken = decodeURIComponent(cleanPath.split('/').slice(1).join('/'));
+        } else if (cleanPath.startsWith('members/') || cleanPath.startsWith('u/') || cleanPath.startsWith('user/') || cleanPath.startsWith('profile/')) {
+          userToken = decodeURIComponent(cleanPath.split('/').slice(1).join('/'));
+        } else if (['experiences', 'discover', 'lists', 'activity', 'profile', 'members', 'showdowns', 'guidelines', 'moderation', 'home'].includes(cleanPath)) {
+          simpleRoute = cleanPath;
+        }
+      }
+
+      // 3. Query string fallbacks
+      if (!expToken && !listToken && !userToken && !reviewToken && !simpleRoute) {
+        if (queryExp) expToken = queryExp;
+        else if (queryReview) reviewToken = queryReview;
+        else if (queryList) listToken = queryList;
+        else if (queryUser) userToken = queryUser;
+      }
 
       if (expToken) {
         const resolvedAlias = resolveCanonicalExpId(expToken);
@@ -3478,8 +3523,12 @@
         state.route = 'review-detail';
         state.selectedReviewId = reviewToken;
       } else if (listToken) {
+        const lowerL = listToken.toLowerCase();
+        const foundList = state.lists.find(
+          (l) => (l.id || '').toLowerCase() === lowerL || (l.slug || '').toLowerCase() === lowerL || slugify(l.title) === lowerL
+        );
         state.route = 'list-detail';
-        state.selectedListId = listToken;
+        state.selectedListId = foundList ? foundList.id : listToken;
       } else if (userToken) {
         const lowerU = userToken.replace(/^@+/, '').toLowerCase();
         const foundMember = Object.values(state.usersMap).find(
@@ -3490,12 +3539,22 @@
       } else if (simpleRoute) {
         state.route = simpleRoute === 'discover' ? 'experiences' : simpleRoute;
         if (simpleRoute === 'profile') state.selectedProfileId = null;
+      } else if (!rawPath || rawPath === 'index.html') {
+        state.route = 'home';
+      }
+
+      // Automatically upgrade old #hash URLs to clean URLs without losing history
+      if (cameFromLegacyHash) {
+        syncLocationHash(false);
       }
 
       if (shouldRender) render();
     }
 
     window.addEventListener('hashchange', () => {
+      if (!isSyncingHash) applyRouteFromLocation(true);
+    });
+    window.addEventListener('popstate', () => {
       if (!isSyncingHash) applyRouteFromLocation(true);
     });
 
@@ -3527,7 +3586,7 @@
       if (params.mood !== undefined) state.discoverMood = params.mood;
       if (params.search !== undefined) state.archiveSearch = params.search;
       state.searchFocused = false;
-      syncLocationHash();
+      syncLocationHash(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       render();
     }
@@ -9898,6 +9957,6 @@
       }).observe(document.documentElement, { childList: true, subtree: true });
     })();
   </script>
-  <script src="./sensory-engine.js"></script>
+  <script src="/sensory-engine.js"></script>
 </body>
 </html>
