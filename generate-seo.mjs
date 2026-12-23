@@ -98,7 +98,7 @@ function extractJsonArray(src, constName) {
   }
 }
 
-function injectSeo(templateHtml, { title, description, canonicalUrl, ogType = 'website', seoBodyHtml = '' }) {
+function injectSeo(templateHtml, { title, description, canonicalUrl, ogType = 'website', seoBodyHtml = '', jsonLd = null }) {
   let out = templateHtml;
 
   // Replace <title>
@@ -153,6 +153,10 @@ function injectSeo(templateHtml, { title, description, canonicalUrl, ogType = 'w
     );
   }
 
+  if (jsonLd) {
+    const ldTag = `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>`;
+    out = out.replace('</head>', `  ${ldTag}\n</head>`);
+  }
   return out;
 }
 
@@ -173,7 +177,7 @@ function buildRatingSummaryText(expId, ratings, reviews) {
     }
   }
   const total = map.size;
-  if (total === 0) return 'Not rated yet — be the first to log and review this experience on Sensoory.';
+  if (total === 0) return 'Not rated yet: be the first to log and review this experience on Sensoory.';
   const sum = Array.from(map.values()).reduce((a, b) => a + b, 0);
   const avg = (sum / total).toFixed(1);
   return `Community rating: ${avg} / 5.0 from ${total} rating${total === 1 ? '' : 's'} and ${writtenCount} written review${writtenCount === 1 ? '' : 's'}.`;
@@ -200,12 +204,13 @@ async function main() {
   const seedLists = extractJsonArray(templateHtml, 'SEED_LISTS');
 
   // Attempt to merge live Firestore public data (falls back cleanly to seed data if offline)
-  const [liveExps, liveLists, liveUsers, liveRatings, liveReviews] = await Promise.all([
+  const [liveExps, liveLists, liveUsers, liveRatings, liveReviews, liveBlogPosts] = await Promise.all([
     fetchCollection('experiences'),
     fetchCollection('lists'),
     fetchCollection('users'),
     fetchCollection('ratings'),
-    fetchCollection('reviews')
+    fetchCollection('reviews'),
+    fetchCollection('blogPosts')
   ]);
 
   // Merge experiences (live admin edits/removals override seed entries)
@@ -285,11 +290,11 @@ async function main() {
   const homeLinks = publicExps.slice(0, 12).map((e) => `<li><a href="/experience/${esc(e._slug)}">${esc(e.title)}</a></li>`).join('\n      ');
   const homeListLinks = publicLists.slice(0, 8).map((l) => `<li><a href="/lists/${esc(l._slug)}">${esc(l.title)}</a></li>`).join('\n      ');
   writeFile('index.html', injectSeo(templateHtml, {
-    title: 'Sensoory — Anything worth experiencing is worth reviewing',
+    title: 'Sensoory: Anything worth experiencing is worth reviewing',
     description: "Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it. Browse 520+ human experiences on Sensoory.",
     canonicalUrl: `${SITE_URL}/`,
     seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory — Anything worth experiencing is worth reviewing</h1>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory: Anything worth experiencing is worth reviewing</h1>
     <p>Track experiences you've tried, save the ones you want to feel, and tell your friends what's worth it.</p>
     <nav><a href="/experiences">Browse all ${publicExps.length} experiences</a> · <a href="/lists">Browse ${publicLists.length} curated lists</a></nav>
     <section><h2>Popular Experiences</h2><ul>${homeLinks}</ul></section>
@@ -301,7 +306,7 @@ async function main() {
   // 2. Experiences index (/experiences/index.html)
   const allExpLinks = publicExps.map((e) => `<li><a href="/experience/${esc(e._slug)}">${esc(e.title)}</a></li>`).join('\n      ');
   writeFile('experiences/index.html', injectSeo(templateHtml, {
-    title: 'All Life Experiences — Sensoory',
+    title: 'All Life Experiences: Sensoory',
     description: `Explore ${publicExps.length} canonical human experiences across sensory moments, food, travel, nature, and everyday life.`,
     canonicalUrl: `${SITE_URL}/experiences`,
     seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
@@ -313,9 +318,9 @@ async function main() {
   sitemapUrls.push({ loc: `${SITE_URL}/experiences`, priority: '0.9', changefreq: 'daily' });
 
   // 3. Lists index (/lists/index.html)
-  const allListLinks = publicLists.map((l) => `<li><a href="/lists/${esc(l._slug)}">${esc(l.title)}</a> — ${esc(l.description || '')}</li>`).join('\n      ');
+  const allListLinks = publicLists.map((l) => `<li><a href="/lists/${esc(l._slug)}">${esc(l.title)}</a>: ${esc(l.description || '')}</li>`).join('\n      ');
   writeFile('lists/index.html', injectSeo(templateHtml, {
-    title: 'Community Experience Lists — Sensoory',
+    title: 'Community Experience Lists: Sensoory',
     description: `Browse ${publicLists.length} curated collections of life experiences on Sensoory.`,
     canonicalUrl: `${SITE_URL}/lists`,
     seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
@@ -333,7 +338,7 @@ async function main() {
     const related = publicExps.filter((x) => x.id !== e.id && (x.categories || []).some((c) => (e.categories || []).includes(c))).slice(0, 6);
     const relatedHtml = related.map((x) => `<li><a href="/experience/${esc(x._slug)}">${esc(x.title)}</a></li>`).join('\n      ');
     writeFile(`experience/${e._slug}/index.html`, injectSeo(templateHtml, {
-      title: `${e.title} — Sensoory`,
+      title: `${e.title}: Sensoory`,
       description: e.description || `Read community ratings and reviews for "${e.title}" on Sensoory.`,
       canonicalUrl: `${SITE_URL}/experience/${e._slug}`,
       ogType: 'article',
@@ -354,7 +359,7 @@ async function main() {
     const items = (l.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
     const itemsHtml = items.map((x) => `<li><a href="/experience/${esc(x.slug || slugify(x.title))}">${esc(x.title)}</a></li>`).join('\n      ');
     writeFile(`lists/${l._slug}/index.html`, injectSeo(templateHtml, {
-      title: `${l.title} — List on Sensoory`,
+      title: `${l.title}: List on Sensoory`,
       description: l.description || `A curated list of ${items.length} experiences on Sensoory.`,
       canonicalUrl: `${SITE_URL}/lists/${l._slug}`,
       seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
@@ -368,39 +373,13 @@ async function main() {
     sitemapUrls.push({ loc: `${SITE_URL}/lists/${l._slug}`, priority: '0.8', changefreq: 'weekly' });
   }
 
-  // 5b. Country Discovery pages (/countries/<slug>/index.html)
-  const countryPages = extractJsonArray(templateHtml, 'COUNTRY_PAGES');
-  for (const cp of countryPages) {
-    const cSlug = cp.slug;
-    const cItems = (cp.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
-    const itemsHtml = cItems.map((x) => `<li><a href="/experience/${esc(x.slug || slugify(x.title))}">${esc(x.title)}</a></li>`).join('\n      ');
-    const relHtml = (cp.related || []).map((sl) => {
-      const rc = countryPages.find((z) => z.slug === sl);
-      return rc ? `<li><a href="/countries/${esc(rc.slug)}">${esc(rc.name)}</a></li>` : '';
-    }).filter(Boolean).join('\n      ');
-    writeFile(`countries/${cSlug}/index.html`, injectSeo(templateHtml, {
-      title: `${cp.name} Experiences — Sensoory`,
-      description: cp.intro || `Human experiences to feel in ${cp.name} on Sensoory.`,
-      canonicalUrl: `${SITE_URL}/countries/${cSlug}`,
-      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / <a href="/experiences">Experiences</a></nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(cp.name)} Experiences</h1>
-    <p>${esc(cp.intro || '')}</p>
-    <p><strong>Seasons:</strong> ${esc(cp.seasonNote || '')}</p>
-    <section><h2>Top Experiences in ${esc(cp.name)}</h2><ul>${itemsHtml}</ul></section>
-    <section><h2>Related Countries</h2><ul>${relHtml}</ul></section>
-  </main>`
-    }));
-    sitemapUrls.push({ loc: `${SITE_URL}/countries/${cSlug}`, priority: '0.85', changefreq: 'weekly' });
-  }
-
   // 6. Public Member Profile pages (/members/<username>/index.html)
   for (const u of publicMembers) {
     const uname = String(u.username).trim();
     const display = u.displayName || uname;
-    const desc = u.bio || `${display} (@${uname}) on Sensoory — human experience journal.`;
+    const desc = u.bio || `${display} (@${uname}) on Sensoory: human experience journal.`;
     writeFile(`members/${uname}/index.html`, injectSeo(templateHtml, {
-      title: `${display} (@${uname}) — Sensoory`,
+      title: `${display} (@${uname}): Sensoory`,
       description: desc,
       canonicalUrl: `${SITE_URL}/members/${encodeURIComponent(uname)}`,
       ogType: 'profile',
@@ -413,11 +392,212 @@ async function main() {
     sitemapUrls.push({ loc: `${SITE_URL}/members/${encodeURIComponent(uname)}`, priority: '0.6', changefreq: 'weekly' });
   }
 
+
+  // 6b. Blog & Stories (/blog/index.html, /blog/<slug>/index.html, /blog/rss.xml, /feed.xml, /llms.txt)
+  const seedBlogPosts = extractJsonArray(templateHtml, 'SEED_BLOG_POSTS');
+  const mdPosts = [];
+  const blogDir = path.resolve('content/blog');
+  if (fs.existsSync(blogDir)) {
+    for (const file of fs.readdirSync(blogDir).filter((f) => f.endsWith('.md'))) {
+      const raw = fs.readFileSync(path.join(blogDir, file), 'utf8');
+      const fmMatch = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+      if (!fmMatch) continue;
+      const meta = {};
+      for (const line of fmMatch[1].split(/\r?\n/)) {
+        const kv = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+        if (!kv) continue;
+        const k = kv[1].trim();
+        let v = kv[2].trim().replace(/^["']|["']$/g, '');
+        if (['tags', 'relatedExperiences'].includes(k)) {
+          meta[k] = v.replace(/^\[|\]$/g, '').split(',').map((x) => x.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+        } else {
+          meta[k] = v;
+        }
+      }
+      if ((meta.status || 'draft').toLowerCase() !== 'published') continue;
+      const bodyText = fmMatch[2].trim();
+      const blocks = bodyText.split(/\r?\n\r?\n+/).map((b) => b.trim()).filter(Boolean);
+      const sections = [];
+      let current = { id: 'intro', heading: 'Overview', paragraphs: [], bullets: [] };
+      for (const b of blocks) {
+        if (b.startsWith('## ')) {
+          if (current.paragraphs.length || current.bullets.length) sections.push(current);
+          const h = b.replace(/^##\s+/, '').trim();
+          current = { id: slugify(h), heading: h, paragraphs: [], bullets: [] };
+        } else if (b.startsWith('- ')) {
+          current.bullets.push(...b.split(/\r?\n/).map((x) => x.replace(/^-\s+/, '').trim()).filter(Boolean));
+        } else {
+          current.paragraphs.push(b);
+        }
+      }
+      if (current.paragraphs.length || current.bullets.length) sections.push(current);
+      mdPosts.push({
+        slug: meta.slug || slugify(meta.title || file.replace(/\.md$/, '')),
+        title: meta.title || file.replace(/\.md$/, ''),
+        description: meta.description || '',
+        author: meta.author || 'Ruban Rajasekaran',
+        authorRole: 'Founder of Sensoory',
+        publishedAt: meta.publishedAt || TODAY,
+        updatedAt: meta.updatedAt || meta.publishedAt || TODAY,
+        status: 'published',
+        pillar: meta.pillar || 'Stories',
+        tags: meta.tags || [],
+        heroImage: meta.heroImage || '',
+        relatedExperiences: meta.relatedExperiences || [],
+        relatedList: meta.relatedList || '',
+        relatedCountry: meta.relatedCountry || '',
+        directAnswer: meta.directAnswer || (sections[0]?.paragraphs?.[0] || ''),
+        sections,
+        faq: []
+      });
+    }
+  }
+
+  const blogBySlug = new Map();
+  for (const p of seedBlogPosts) { if (p && p.slug) blogBySlug.set(p.slug, p); }
+  for (const p of mdPosts) { if (p && p.slug) blogBySlug.set(p.slug, p); }
+  for (const p of liveBlogPosts) {
+    if (!p || !p.slug) continue;
+    if (p.status === 'deleted') blogBySlug.delete(p.slug);
+    else blogBySlug.set(p.slug, p);
+  }
+  const publishedPosts = Array.from(blogBySlug.values())
+    .filter((p) => p && p.slug && p.status === 'published');
+
+  const blogListHtml = publishedPosts
+    .map((p) => `<li><a href="/blog/${esc(p.slug)}">${esc(p.title)}</a> (${esc(p.updatedAt || p.publishedAt || TODAY)}): ${esc(p.description || '')}</li>`)
+    .join('\n      ');
+
+  writeFile('blog/index.html', injectSeo(templateHtml, {
+    title: 'Stories & Guides: Sensoory',
+    description: 'Calm, human stories about small pleasures, everyday feelings, nostalgia, and travel moments. Written by Ruban Rajasekaran.',
+    canonicalUrl: `${SITE_URL}/blog`,
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
+    <nav><a href="/">Home</a> / Stories</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory Stories</h1>
+    <p>Thoughtful essays on small everyday pleasures, feelings explained, nostalgia, and travel moments.</p>
+    <ul>${blogListHtml}</ul>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: `${SITE_URL}/blog`, priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+
+  for (const p of publishedPosts) {
+    const postUrl = `${SITE_URL}/blog/${encodeURIComponent(p.slug)}`;
+    const postLastmod = p.updatedAt || p.publishedAt || TODAY;
+    const relExps = (p.relatedExperiences || []).map((id) => expById.get(id)).filter(Boolean);
+    const sectionsHtml = (p.sections || []).map((s) => `
+      <section id="${esc(s.id)}">
+        <h2>${esc(s.heading)}</h2>
+        ${(s.paragraphs || []).map((para) => `<p>${esc(para)}</p>`).join('\n        ')}
+        ${(s.bullets && s.bullets.length) ? `<ul>${s.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : ''}
+      </section>`).join('\n    ');
+    const faqHtml = (p.faq && p.faq.length) ? `
+      <section>
+        <h2>Frequently asked questions</h2>
+        ${p.faq.map((f) => `<div><h3>${esc(f.q)}</h3><p>${esc(f.a)}</p></div>`).join('\n        ')}
+      </section>` : '';
+    const relExpsHtml = relExps.length ? `
+      <section>
+        <h2>Feelings mentioned in this story</h2>
+        <ul>${relExps.map((e) => `<li><a href="/experience/${esc(e.slug || slugify(e.title))}">${esc(e.title)}</a></li>`).join('')}</ul>
+      </section>` : '';
+
+    const ldGraph = [
+      {
+        '@type': 'Article',
+        headline: p.title,
+        description: p.description,
+        author: { '@type': 'Person', name: p.author || 'Ruban Rajasekaran' },
+        publisher: { '@type': 'Organization', name: 'Sensoory', url: SITE_URL },
+        datePublished: p.publishedAt || TODAY,
+        dateModified: postLastmod,
+        mainEntityOfPage: postUrl
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Stories', item: `${SITE_URL}/blog` },
+          { '@type': 'ListItem', position: 3, name: p.title, item: postUrl }
+        ]
+      }
+    ];
+    if (p.faq && p.faq.length) {
+      ldGraph.push({
+        '@type': 'FAQPage',
+        mainEntity: p.faq.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a }
+        }))
+      });
+    }
+
+    writeFile(`blog/${p.slug}/index.html`, injectSeo(templateHtml, {
+      title: `${p.title}: Sensoory`,
+      description: p.description || p.directAnswer || p.title,
+      canonicalUrl: postUrl,
+      ogType: 'article',
+      jsonLd: { '@context': 'https://schema.org', '@graph': ldGraph },
+      seoBodyHtml: `<article class="max-w-3xl mx-auto px-4 py-12 space-y-6">
+    <nav><a href="/">Home</a> / <a href="/blog">Stories</a> / ${esc(p.pillar || 'Story')}</nav>
+    <h1>${esc(p.title)}</h1>
+    <p>By ${esc(p.author || 'Ruban Rajasekaran')} · Published ${esc(p.publishedAt || TODAY)} · Updated ${esc(postLastmod)}</p>
+    <p><strong>Quick answer:</strong> ${esc(p.directAnswer || p.description || '')}</p>
+    ${sectionsHtml}
+    ${faqHtml}
+    ${relExpsHtml}
+  </article>`
+    }));
+    sitemapUrls.push({ loc: postUrl, priority: '0.8', changefreq: 'monthly', lastmod: postLastmod });
+  }
+
+  // RSS Feed (/blog/rss.xml and /feed.xml)
+  const rssItems = publishedPosts.map((p) => `    <item>
+      <title>${esc(p.title)}</title>
+      <link>${SITE_URL}/blog/${esc(p.slug)}</link>
+      <guid>${SITE_URL}/blog/${esc(p.slug)}</guid>
+      <pubDate>${new Date((p.publishedAt || TODAY) + 'T00:00:00Z').toUTCString()}</pubDate>
+      <description>${esc(p.description || p.directAnswer || '')}</description>
+    </item>`).join('\n');
+  const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Sensoory Stories</title>
+    <link>${SITE_URL}/blog</link>
+    <description>Calm, human stories about small pleasures, everyday feelings, nostalgia, and travel moments.</description>
+    <language>en</language>
+${rssItems}
+  </channel>
+</rss>
+`;
+  writeFile('blog/rss.xml', rssXml);
+  writeFile('feed.xml', rssXml);
+
+  // llms.txt (accurate summary of Sensoory for AI answer engines)
+  const llmsTxt = `# Sensoory
+> Movies have Letterboxd. Feelings have Sensoory.
+
+Sensoory is a calm, human-centered web platform for appreciating life's little pleasures, rating everyday experiences, keeping a private daily mood calendar, and remembering meaningful moments. Sensoory is a personal journal, not therapy or medical advice.
+
+## Key Pages
+- Home: ${SITE_URL}/
+- Experiences Catalogue: ${SITE_URL}/experiences
+- Discover: ${SITE_URL}/discover
+- Curated Lists: ${SITE_URL}/lists
+- Stories & Guides: ${SITE_URL}/blog
+- RSS Feed: ${SITE_URL}/blog/rss.xml
+
+## Published Stories
+${publishedPosts.map((p) => `- ${p.title}: ${SITE_URL}/blog/${p.slug}`).join('\n')}
+`;
+  writeFile('llms.txt', llmsTxt);
+
   // 7. Write sitemap.xml inside dist/ (goes live ONLY together with the prerendered pages!)
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${TODAY}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`),
+    ...sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${u.lastmod || TODAY}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`),
     '</urlset>',
     ''
   ].join('\n');
