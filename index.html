@@ -3009,28 +3009,28 @@
       if (state.route === 'experience-detail' && state.selectedExperienceId) {
         const cid = resolveCanonicalExpId(state.selectedExperienceId);
         const exp = state.experiences.find((e) => e.id === cid || e.slug === cid);
-        return `/experience/${encodeURIComponent(exp?.slug || cid)}`;
+        return `/experience/${encodeURIComponent(exp?.slug || cid)}/`;
       }
       if (state.route === 'review-detail' && state.selectedReviewId) {
-        return `/review/${encodeURIComponent(state.selectedReviewId)}`;
+        return `/review/${encodeURIComponent(state.selectedReviewId)}/`;
       }
       if (state.route === 'list-detail' && state.selectedListId) {
         const lst = state.lists.find((l) => l.id === state.selectedListId || slugify(l.title) === state.selectedListId);
         const listSlug = lst ? (lst.slug || slugify(lst.title) || lst.id) : state.selectedListId;
-        return `/lists/${encodeURIComponent(listSlug)}`;
+        return `/lists/${encodeURIComponent(listSlug)}/`;
       }
       if (state.route === 'blog-detail' && state.selectedBlogSlug) {
-        return `/blog/${encodeURIComponent(state.selectedBlogSlug)}`;
+        return `/blog/${encodeURIComponent(state.selectedBlogSlug)}/`;
       }
       if (state.route === 'country-detail' && state.selectedCountrySlug) {
-        return `/countries/${encodeURIComponent(state.selectedCountrySlug)}`;
+        return `/countries/${encodeURIComponent(state.selectedCountrySlug)}/`;
       }
       if (state.route === 'profile' && state.selectedProfileId) {
         const u = state.usersMap[state.selectedProfileId];
-        return `/members/${encodeURIComponent(u?.username || state.selectedProfileId)}`;
+        return `/members/${encodeURIComponent(u?.username || state.selectedProfileId)}/`;
       }
       if (state.route && state.route !== 'home') {
-        return `/${encodeURIComponent(state.route)}`;
+        return `/${encodeURIComponent(state.route)}/`;
       }
       return '/';
     }
@@ -6290,7 +6290,7 @@
                 <button onclick="window.Sensoory.navigate('lists')" class="hover:text-[#222222]">Lists</button>
                 <button onclick="window.Sensoory.navigate('showdowns')" class="hover:text-[#222222]">Showdowns</button>
                 <button onclick="window.Sensoory.navigate('members')" class="hover:text-[#222222]">Members</button>
-                <button onclick="window.Sensoory.navigate('guidelines')" class="hover:text-[#222222]">Guidelines</button> · <button type="button" onclick="window.Sensoory.navigate('contact')" class="hover:underline">Help &amp; Contact</button> · <a href="/blog" onclick="event.preventDefault(); window.Sensoory.navigate('blog')" class="hover:underline">Stories</a><button type="button" class="hidden"> & Safety</button>
+                <button onclick="window.Sensoory.navigate('guidelines')" class="hover:text-[#222222]">Guidelines</button> · <button type="button" onclick="window.Sensoory.navigate('contact')" class="hover:underline">Help &amp; Contact</button> · <a href="/blog/" onclick="event.preventDefault(); window.Sensoory.navigate('blog')" class="hover:underline">Stories</a><button type="button" class="hidden"> & Safety</button>
                 <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="hover:text-[#222222]">Device Storage${getLocalMediaStats().count > 0 ? ` (${formatBytes(getLocalMediaStats().totalBytes)})` : ''}</button>
                 ${isAdmin ? (() => {
                   const openCnt = state.reports.filter((r) => r.status === 'open').length;
@@ -7497,12 +7497,12 @@
                   <span class="text-[#858585]">Updated ${escapeHtml(p.updatedAt || p.publishedAt)}</span>
                 </div>
                 <h2 class="font-display font-extrabold text-xl sm:text-2xl text-[#222222] mt-2.5">
-                  <a href="/blog/${encodeURIComponent(p.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('blog-detail', { blogSlug: '${escapeHtml(p.slug)}' })" class="hover:underline">${escapeHtml(p.title)}</a>
+                  <a href="/blog/${encodeURIComponent(p.slug)}/" onclick="event.preventDefault(); window.Sensoory.navigate('blog-detail', { blogSlug: '${escapeHtml(p.slug)}' })" class="hover:underline">${escapeHtml(p.title)}</a>
                 </h2>
                 <p class="text-sm text-[#666666] mt-2 leading-relaxed">${escapeHtml(p.description)}</p>
                 <div class="mt-4 flex items-center justify-between gap-2">
                   <span class="text-xs text-[#858585]">By ${escapeHtml(p.author)}</span>
-                  <a href="/blog/${encodeURIComponent(p.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('blog-detail', { blogSlug: '${escapeHtml(p.slug)}' })" class="text-xs font-bold text-[#222222] hover:underline">Read story →</a>
+                  <a href="/blog/${encodeURIComponent(p.slug)}/" onclick="event.preventDefault(); window.Sensoory.navigate('blog-detail', { blogSlug: '${escapeHtml(p.slug)}' })" class="text-xs font-bold text-[#222222] hover:underline">Read story →</a>
                 </div>
               </article>
             `).join('')}
@@ -7528,13 +7528,13 @@
         .filter(Boolean);
       const relList = post.relatedList ? state.lists.find((l) => l.id === post.relatedList) : null;
       const relCountry = post.relatedCountry ? COUNTRY_PAGES.find((c) => c.slug === post.relatedCountry) : null;
-      const shareUrl = `https://sensoory.com/blog/${encodeURIComponent(post.slug)}`;
+      const shareUrl = `https://sensoory.com/blog/${encodeURIComponent(post.slug)}/`;
 
       return `
         <article class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8 animate-view">
           <nav class="text-xs text-[#858585]" aria-label="Breadcrumb">
             <a href="/" onclick="event.preventDefault(); window.Sensoory.navigate('home')" class="hover:underline">Home</a> /
-            <a href="/blog" onclick="event.preventDefault(); window.Sensoory.navigate('blog')" class="hover:underline">Stories</a> /
+            <a href="/blog/" onclick="event.preventDefault(); window.Sensoory.navigate('blog')" class="hover:underline">Stories</a> /
             <span class="text-[#222222] font-semibold">${escapeHtml(post.pillar || 'Article')}</span>
           </nav>
 
@@ -7598,7 +7598,7 @@
                 ${relExps.map((e) => `
                   <div class="p-4 rounded-2xl bg-white border border-[#EAE8E1] flex flex-col justify-between gap-3">
                     <div>
-                      <a href="/experience/${encodeURIComponent(e.slug || e.id)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${escapeHtml(e.id)}' })" class="font-display font-bold text-sm text-[#222222] hover:underline">${escapeHtml(e.title)}</a>
+                      <a href="/experience/${encodeURIComponent(e.slug || e.id)}/" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${escapeHtml(e.id)}' })" class="font-display font-bold text-sm text-[#222222] hover:underline">${escapeHtml(e.title)}</a>
                       <p class="text-xs text-[#666666] mt-1">${escapeHtml(e.description || '')}</p>
                     </div>
                     <button type="button" onclick="window.Sensoory.openReviewModal('${escapeHtml(e.id)}')" class="self-start px-3 py-1.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">Rate this feeling</button>
@@ -7609,8 +7609,8 @@
           ` : ''}
 
           <section class="flex flex-wrap items-center gap-2.5">
-            ${relList ? `<a href="/lists/${encodeURIComponent(relList.slug || slugify(relList.title))}" onclick="event.preventDefault(); window.Sensoory.navigate('list-detail', { listId: '${escapeHtml(relList.id)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">List: ${escapeHtml(relList.title)} →</a>` : ''}
-            ${relCountry ? `<a href="/countries/${encodeURIComponent(relCountry.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${escapeHtml(relCountry.slug)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">${relCountry.flag} Feelings of ${escapeHtml(relCountry.name)} →</a>` : ''}
+            ${relList ? `<a href="/lists/${encodeURIComponent(relList.slug || slugify(relList.title))}/" onclick="event.preventDefault(); window.Sensoory.navigate('list-detail', { listId: '${escapeHtml(relList.id)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">List: ${escapeHtml(relList.title)} →</a>` : ''}
+            ${relCountry ? `<a href="/countries/${encodeURIComponent(relCountry.slug)}/" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${escapeHtml(relCountry.slug)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">${relCountry.flag} Feelings of ${escapeHtml(relCountry.name)} →</a>` : ''}
             <button type="button" onclick="navigator.clipboard?.writeText('${shareUrl}'); window.Sensoory.showToast('Story link copied');" class="px-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">Share story link</button>
           </section>
 
