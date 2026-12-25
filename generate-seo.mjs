@@ -298,11 +298,11 @@ async function main() {
   const homeListLinks = publicLists.slice(0, 8).map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a></li>`).join('\n      ');
   const homeCountryLinks = countryPages.map((c) => `<li><a href="/countries/${esc(c.slug)}/">Feelings of ${esc(c.name)}</a></li>`).join('\n      ');
   writeFile('index.html', injectSeo(templateHtml, {
-    title: 'Sensoory: Anything worth experiencing is worth reviewing',
-    description: "Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it. Browse human experiences on Sensoory.",
+    title: 'Sensoory | Rate Human Feelings and Experiences',
+    description: 'Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next.',
     canonicalUrl: dirUrl(''),
     seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory: Anything worth experiencing is worth reviewing</h1>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory | Rate Human Feelings and Experiences</h1>
     <p>Track experiences you've tried, save the ones you want to feel, and tell your friends what's worth it.</p>
     <nav><a href="/experiences/">Browse all ${publicExps.length} experiences</a> · <a href="/discover/">Discover</a> · <a href="/calendar/">Mood Calendar</a> · <a href="/lists/">Browse ${publicLists.length} curated lists</a> · <a href="/blog/">Stories</a> · <a href="/contact/">Contact</a></nav>
     <section><h2>Popular Experiences</h2><ul>${homeLinks}</ul></section>

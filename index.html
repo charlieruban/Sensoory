@@ -4,17 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#FAF9F5" id="theme-color-meta" />
-  <meta name="description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it. Anything worth experiencing is worth reviewing on Sensoory." id="meta-description" />
+  <meta name="description" content="Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next." id="meta-description" />
   <link rel="canonical" href="https://sensoory.com/" id="canonical-link" />
   <meta property="og:site_name" content="Sensoory" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Sensoory: Anything worth experiencing is worth reviewing" id="og-title" />
-  <meta property="og:description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it." id="og-description" />
+  <meta property="og:title" content="Sensoory | Rate Human Feelings and Experiences" id="og-title" />
+  <meta property="og:description" content="Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next." id="og-description" />
   <meta property="og:url" content="https://sensoory.com/" id="og-url" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Sensoory: Anything worth experiencing is worth reviewing" id="twitter-title" />
-  <meta name="twitter:description" content="Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it." id="twitter-description" />
-  <title>Sensoory: Anything worth experiencing is worth reviewing</title>
+  <meta name="twitter:title" content="Sensoory | Rate Human Feelings and Experiences" id="twitter-title" />
+  <meta name="twitter:description" content="Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next." id="twitter-description" />
+  <title>Sensoory | Rate Human Feelings and Experiences</title>
   <script>
     (function applyInitialTheme() {
       try {
@@ -39,8 +39,10 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
-  <!-- Dynamic Favicon SVG matching Sensoory Abstract Emblem -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FAF9F5'/%3E%3Cpath d='M32 10C18.5 10 10 20.5 11.5 33.5C13 46.5 23.5 54 35.5 52.5C47.5 51 54 40 52 27.5C50 15 43.5 10 32 10Z' fill='%23F6D978'/%3E%3Cpath d='M31 18C22 18 17.5 25 18.5 33C19.5 41 26.5 45.5 34.5 44.5C42.5 43.5 46.5 36.5 45 28.5C43.5 20.5 38.5 18 31 18Z' fill='%23E6C04D' opacity='0.55'/%3E%3Ccircle cx='31.5' cy='31.5' r='6.5' fill='%23FAF9F5'/%3E%3C/svg%3E" />
+  <!-- Favicons -->
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
   <script>
     tailwind.config = {
@@ -1947,8 +1949,8 @@
     }
 
     function updatePageMeta() {
-      let title = 'Sensoory: Anything worth experiencing is worth reviewing';
-      let desc = "Track experiences you've tried. Save the ones you want to feel. Tell your friends what's worth it.";
+      let title = 'Sensoory | Rate Human Feelings and Experiences';
+      let desc = "Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next.";
 
       if (state.route === 'experience-detail' && state.selectedExperienceId) {
         const exp = state.experiences.find((e) => e.id === resolveCanonicalExpId(state.selectedExperienceId));
