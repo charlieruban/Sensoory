@@ -5,6 +5,7 @@
 // Usage: node generate-seo.mjs
 // Output directory: ./dist (deployed to GitHub Pages by .github/workflows/seo-build.yml)
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,6 +15,14 @@ const BASE_PATH = `projects/${PROJECT_ID}/databases/(default)/documents/artifact
 const FS_BASE = `https://firestore.googleapis.com/v1/${BASE_PATH}`;
 const DIST_DIR = path.resolve('dist');
 const TODAY = new Date().toISOString().slice(0, 10);
+
+function hashContent(data) {
+  return crypto.createHash('sha256').update(data).digest('hex').slice(0, 8);
+}
+
+function hashFile(relPath) {
+  return hashContent(fs.readFileSync(path.resolve(relPath)));
+}
 
 // Phase 1 priority sitemap allowlists (all other pages are still generated and live)
 const PRIORITY_LIST_SLUGS = new Set([
@@ -234,20 +243,61 @@ function buildRatingSummaryText(expId, ratings, reviews) {
 }
 
 async function main() {
-  const templateHtml = fs.readFileSync('index.html', 'utf8');
+  const rawTemplateHtml = fs.readFileSync('index.html', 'utf8');
+
+  // Content-hash cache-busting for extracted static assets
+  const assetHashes = {
+    appCss: hashFile('app.css'),
+    mobileCss: hashFile('mobile-adaptive.css'),
+    sensoryJs: hashFile('sensory-engine.js')
+  };
+  const versionedUrls = {
+    appCss: `/app.css?v=${assetHashes.appCss}`,
+    mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
+    sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`
+  };
+  const buildHash = hashContent([
+    hashContent(rawTemplateHtml),
+    assetHashes.appCss,
+    assetHashes.mobileCss,
+    assetHashes.sensoryJs,
+    hashFile('manifest.json')
+  ].join(':'));
+
+  const templateHtml = rawTemplateHtml
+    .replace('href="/app.css"', `href="${versionedUrls.appCss}"`)
+    .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
+    .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`);
+
+  if (!templateHtml.includes(versionedUrls.appCss) || !templateHtml.includes(versionedUrls.mobileCss) || !templateHtml.includes(versionedUrls.sensoryJs)) {
+    throw new Error('Failed to inject content-hash query strings into index.html asset references');
+  }
 
   // Clean & recreate dist/
   if (fs.existsSync(DIST_DIR)) fs.rmSync(DIST_DIR, { recursive: true, force: true });
   ensureDir(DIST_DIR);
 
-  // Copy static assets that exist in repo root (keeps CNAME, manifest, sw.js, css, js, icons intact)
-  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html']);
+  // Copy static assets that exist in repo root (keeps CNAME, manifest, css, js, icons, banners, assets intact)
+  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
   for (const entry of fs.readdirSync('.')) {
     if (skipEntries.has(entry)) continue;
     const srcPath = path.resolve(entry);
     const dstPath = path.join(DIST_DIR, entry);
     fs.cpSync(srcPath, dstPath, { recursive: true });
   }
+
+  // Write versioned dist/sw.js so returning visitors purge old caches and pre-cache exact hashed shell assets
+  const swCacheName = `sensoory-v4-${buildHash}`;
+  const rawSw = fs.readFileSync('sw.js', 'utf8');
+  const distSw = rawSw
+    .replace("const CACHE_NAME = 'sensoory-v4';", `const CACHE_NAME = '${swCacheName}';`)
+    .replace("'/app.css'", `'${versionedUrls.appCss}'`)
+    .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
+    .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`);
+  if (!distSw.includes(swCacheName) || !distSw.includes(versionedUrls.appCss)) {
+    throw new Error('Failed to inject versioned cache name or asset URLs into dist/sw.js');
+  }
+  writeFile('sw.js', distSw);
 
   // Helper to guarantee trailing slash on all directory URLs (eliminates GitHub Pages 301 redirects)
   const dirUrl = (relPath) => {
@@ -776,6 +826,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
   console.log(`[seo] Build complete -> dist/`);
   console.log(`[seo] Pages generated: ${totalGeneratedPages} (${publicExps.length} experiences, ${publicLists.length} lists, ${countryPages.length} countries, ${publishedPosts.length} blog posts, ${publicMembers.length} public members)`);
   console.log(`[seo] Priority sitemap URLs: ${sitemapUrls.length}`);
+  console.log(`[seo] SW cache: ${swCacheName} (app.css=${assetHashes.appCss}, mobile-adaptive.css=${assetHashes.mobileCss}, sensory-engine.js=${assetHashes.sensoryJs})`);
 }
 
 main().catch((err) => {
