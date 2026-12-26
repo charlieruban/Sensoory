@@ -1,10 +1,11 @@
-const CACHE_NAME = 'sensoory-v4';
+const CACHE_NAME = 'sensoory-v5';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icon-512.png',
   '/app.css',
+  '/app.js',
   '/mobile-adaptive.css',
   '/sensory-engine.js'
 ];
