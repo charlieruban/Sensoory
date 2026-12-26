@@ -244,21 +244,25 @@ function buildRatingSummaryText(expId, ratings, reviews) {
 
 async function main() {
   const rawTemplateHtml = fs.readFileSync('index.html', 'utf8');
+  const appJsSource = fs.readFileSync('app.js', 'utf8');
 
   // Content-hash cache-busting for extracted static assets
   const assetHashes = {
     appCss: hashFile('app.css'),
+    appJs: hashContent(appJsSource),
     mobileCss: hashFile('mobile-adaptive.css'),
     sensoryJs: hashFile('sensory-engine.js')
   };
   const versionedUrls = {
     appCss: `/app.css?v=${assetHashes.appCss}`,
+    appJs: `/app.js?v=${assetHashes.appJs}`,
     mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
     sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`
   };
   const buildHash = hashContent([
     hashContent(rawTemplateHtml),
     assetHashes.appCss,
+    assetHashes.appJs,
     assetHashes.mobileCss,
     assetHashes.sensoryJs,
     hashFile('manifest.json')
@@ -266,10 +270,16 @@ async function main() {
 
   const templateHtml = rawTemplateHtml
     .replace('href="/app.css"', `href="${versionedUrls.appCss}"`)
+    .replace('src="/app.js"', `src="${versionedUrls.appJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
     .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`);
 
-  if (!templateHtml.includes(versionedUrls.appCss) || !templateHtml.includes(versionedUrls.mobileCss) || !templateHtml.includes(versionedUrls.sensoryJs)) {
+  if (
+    !templateHtml.includes(versionedUrls.appCss) ||
+    !templateHtml.includes(versionedUrls.appJs) ||
+    !templateHtml.includes(versionedUrls.mobileCss) ||
+    !templateHtml.includes(versionedUrls.sensoryJs)
+  ) {
     throw new Error('Failed to inject content-hash query strings into index.html asset references');
   }
 
@@ -287,14 +297,15 @@ async function main() {
   }
 
   // Write versioned dist/sw.js so returning visitors purge old caches and pre-cache exact hashed shell assets
-  const swCacheName = `sensoory-v4-${buildHash}`;
+  const swCacheName = `sensoory-v5-${buildHash}`;
   const rawSw = fs.readFileSync('sw.js', 'utf8');
   const distSw = rawSw
-    .replace("const CACHE_NAME = 'sensoory-v4';", `const CACHE_NAME = '${swCacheName}';`)
+    .replace("const CACHE_NAME = 'sensoory-v5';", `const CACHE_NAME = '${swCacheName}';`)
     .replace("'/app.css'", `'${versionedUrls.appCss}'`)
+    .replace("'/app.js'", `'${versionedUrls.appJs}'`)
     .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
     .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`);
-  if (!distSw.includes(swCacheName) || !distSw.includes(versionedUrls.appCss)) {
+  if (!distSw.includes(swCacheName) || !distSw.includes(versionedUrls.appCss) || !distSw.includes(versionedUrls.appJs)) {
     throw new Error('Failed to inject versioned cache name or asset URLs into dist/sw.js');
   }
   writeFile('sw.js', distSw);
@@ -305,10 +316,13 @@ async function main() {
     return clean ? `${SITE_URL}/${clean}/` : `${SITE_URL}/`;
   };
 
-  // Load seed data from index.html
-  const seedExps = extractJsonArray(templateHtml, 'SEED_EXPERIENCES');
-  const seedLists = extractJsonArray(templateHtml, 'SEED_LISTS');
-  const countryPages = extractJsonArray(templateHtml, 'COUNTRY_PAGES');
+  // Load seed data from app.js
+  const seedExps = extractJsonArray(appJsSource, 'SEED_EXPERIENCES');
+  const seedLists = extractJsonArray(appJsSource, 'SEED_LISTS');
+  const countryPages = extractJsonArray(appJsSource, 'COUNTRY_PAGES');
+  if (!seedExps.length || !seedLists.length || !countryPages.length) {
+    throw new Error(`Failed to extract seed arrays from app.js (experiences=${seedExps.length}, lists=${seedLists.length}, countries=${countryPages.length})`);
+  }
 
   // Attempt to merge live Firestore public data (falls back cleanly to seed data if offline)
   const [liveExps, liveLists, liveUsers, liveRatings, liveReviews, liveBlogPosts] = await Promise.all([
@@ -581,7 +595,10 @@ async function main() {
   }
 
   // 6b. Blog & Stories (/blog/, /blog/<slug>/, /blog/rss.xml, /feed.xml, /llms.txt)
-  const seedBlogPosts = extractJsonArray(templateHtml, 'SEED_BLOG_POSTS');
+  const seedBlogPosts = extractJsonArray(appJsSource, 'SEED_BLOG_POSTS');
+  if (!seedBlogPosts.length) {
+    throw new Error('Failed to extract SEED_BLOG_POSTS from app.js');
+  }
   const mdPosts = [];
   const blogDir = path.resolve('content/blog');
   if (fs.existsSync(blogDir)) {
@@ -826,7 +843,7 @@ Sitemap: ${SITE_URL}/sitemap.xml
   console.log(`[seo] Build complete -> dist/`);
   console.log(`[seo] Pages generated: ${totalGeneratedPages} (${publicExps.length} experiences, ${publicLists.length} lists, ${countryPages.length} countries, ${publishedPosts.length} blog posts, ${publicMembers.length} public members)`);
   console.log(`[seo] Priority sitemap URLs: ${sitemapUrls.length}`);
-  console.log(`[seo] SW cache: ${swCacheName} (app.css=${assetHashes.appCss}, mobile-adaptive.css=${assetHashes.mobileCss}, sensory-engine.js=${assetHashes.sensoryJs})`);
+  console.log(`[seo] SW cache: ${swCacheName} (app.css=${assetHashes.appCss}, app.js=${assetHashes.appJs}, mobile-adaptive.css=${assetHashes.mobileCss}, sensory-engine.js=${assetHashes.sensoryJs})`);
 }
 
 main().catch((err) => {
