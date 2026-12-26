@@ -70,11 +70,13 @@ header.sticky {
   }
 
   /* Keep logo + wordmark compact so search & Sign In never overflow */
+  header.sticky > div > a:first-child svg,
   header.sticky > div > button:first-child svg {
     width: 2rem !important;
     height: 2rem !important;
   }
 
+  header.sticky > div > a:first-child span,
   header.sticky > div > button:first-child span {
     font-size: 1.05rem !important;
   }
@@ -119,6 +121,7 @@ header.sticky {
 
 /* Ultra-narrow screens (< 360px) or large Android Display Size zoom */
 @media (max-width: 359px) {
+  header.sticky > div > a:first-child span,
   header.sticky > div > button:first-child span {
     display: none;
   }

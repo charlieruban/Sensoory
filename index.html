@@ -43,6 +43,7 @@
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="alternate" type="application/rss+xml" title="Sensoory Stories" href="/blog/rss.xml" />
 
   <script>
     tailwind.config = {
@@ -5944,10 +5945,13 @@
       const meta = getExperienceMeta(exp);
       const primaryCat = (exp.categories && exp.categories[0]) || 'Everyday life';
       const primaryTag = meta.moods[0] || meta.senses[0] || '';
+      const expHref = `/experience/${encodeURIComponent(exp.slug || slugify(exp.title) || exp.id)}/`;
 
       return `
         <article onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="group cursor-pointer bg-white rounded-2xl border border-[#EAE8E1] hover:border-[#D5D1C4] shadow-editorial hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col">
-          ${renderExperienceCover(exp, compact ? 'h-36' : 'h-44')}
+          <a href="${expHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="block" aria-label="${escapeHtml(exp.title)}">
+            ${renderExperienceCover(exp, compact ? 'h-36' : 'h-44')}
+          </a>
           <div class="p-4 flex-1 flex flex-col">
             <div class="flex items-center justify-between gap-2 mb-2">
               <div class="flex items-center gap-1.5 min-w-0">
@@ -5960,7 +5964,9 @@
             </div>
 
             <h3 class="font-display font-bold text-base text-[#222222] group-hover:text-black leading-snug line-clamp-2">
-              ${escapeHtml(exp.title)}
+              <a href="${expHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="hover:underline">
+                ${escapeHtml(exp.title)}
+              </a>
             </h3>
 
             <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-2">
@@ -6124,39 +6130,42 @@
         : 0;
 
       const navItems = [
-        { id: 'home', label: 'Home' },
-        { id: 'experiences', label: 'Experiences' },
-        { id: 'discover', label: 'Discover' },
-        { id: 'calendar', label: 'Calendar' },
-        { id: 'lists', label: 'Lists' }
+        { id: 'home', href: '/', label: 'Home' },
+        { id: 'experiences', href: '/experiences/', label: 'Experiences' },
+        { id: 'discover', href: '/discover/', label: 'Discover' },
+        { id: 'calendar', href: '/calendar/', label: 'Calendar' },
+        { id: 'lists', href: '/lists/', label: 'Lists' },
+        { id: 'blog', href: '/blog/', label: 'Stories' }
       ];
 
       return `
         <header class="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#EAE8E1]">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <button type="button" onclick="window.Sensoory.navigate('home')" class="flex items-center gap-2.5 text-left group shrink-0">
+            <a href="/" onclick="window.Sensoory.handleLink(event, 'home')" class="flex items-center gap-2.5 text-left group shrink-0" aria-label="Sensoory home">
               ${renderSensooryLogo('w-8 h-8 group-hover:scale-105 transition-transform')}
               <span class="font-display font-extrabold text-xl tracking-tight text-[#222222]">Sensoory</span>
-            </button>
+            </a>
 
             <nav class="hidden lg:flex items-center gap-1" aria-label="Primary navigation">
               ${navItems.map((item) => {
-                const active = state.route === item.id;
+                const active = item.id === 'blog'
+                  ? (state.route === 'blog' || state.route === 'blog-detail')
+                  : state.route === item.id;
                 return `
-                  <button type="button" onclick="window.Sensoory.navigate('${item.id}')" class="px-3 py-2 rounded-xl text-sm font-medium transition ${
+                  <a href="${item.href}" onclick="window.Sensoory.handleLink(event, '${item.id}')" ${active ? 'aria-current="page"' : ''} class="whitespace-nowrap px-2.5 xl:px-3 py-2 rounded-xl text-sm font-medium transition ${
                     active ? 'bg-[#F6D978] text-[#222222] font-semibold' : 'text-[#555555] hover:text-[#222222] hover:bg-white'
                   }">
                     ${item.label}
-                  </button>
+                  </a>
                 `;
               }).join('')}
             </nav>
 
             <div class="flex items-center gap-2 flex-1 lg:flex-none justify-end">
-              <button type="button" onclick="window.Sensoory.navigate('experiences')" class="sm:hidden p-2 rounded-xl bg-white border border-[#EAE8E1] text-[#222222] hover:border-[#222222] shadow-sm transition" aria-label="Search experiences">
+              <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences')" class="sm:hidden p-2 rounded-xl bg-white border border-[#EAE8E1] text-[#222222] hover:border-[#222222] shadow-sm transition inline-flex items-center justify-center" aria-label="Search experiences">
                 <i data-lucide="search" class="w-4 h-4"></i>
-              </button>
-              <div class="relative hidden sm:block sm:flex-1 max-w-xs sm:max-w-sm lg:w-64">
+              </a>
+              <div class="relative hidden sm:block sm:flex-1 max-w-xs sm:max-w-sm lg:w-56 xl:w-64">
                 <form onsubmit="event.preventDefault(); window.Sensoory.submitHeaderSearchToArchive();" class="flex items-center bg-white border border-[#EAE8E1] focus-within:border-[#222222] rounded-xl px-3 py-1.5 shadow-sm transition">
                   <i data-lucide="search" class="w-4 h-4 text-[#858585] shrink-0 mr-2"></i>
                   <input
@@ -6198,10 +6207,10 @@
                   <i data-lucide="bell" class="w-4 h-4"></i>
                   ${unreadCount > 0 ? `<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#222222] text-[#F6D978] text-[10px] font-bold flex items-center justify-center">${unreadCount}</span>` : ''}
                 </button>
-                <button type="button" onclick="window.Sensoory.navigate('profile')" class="hidden sm:inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] transition">
+                <a href="/profile/" onclick="window.Sensoory.handleLink(event, 'profile')" class="hidden sm:inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] transition">
                   ${renderUserAvatar(state.userProfile || { id: state.user?.uid, avatar: 'ME' }, 'w-6 h-6', 'rounded-full', 'text-[10px]')}
                   <span class="text-xs font-semibold text-[#222222] max-w-[90px] truncate">${escapeHtml(state.userProfile?.username || 'Profile')}</span>
-                </button>
+                </a>
               ` : `
                 <button type="button" onclick="window.Sensoory.openAuthModal('signin')" class="px-3.5 py-2 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold text-xs sm:text-sm transition shrink-0">
                   Sign In
@@ -6219,11 +6228,11 @@
         state.route === 'profile' &&
         (!state.selectedProfileId || (signedIn && state.selectedProfileId === state.user.uid));
       const mobileItems = [
-        { id: 'home', icon: 'home', label: 'Home' },
-        { id: 'experiences', icon: 'compass', label: 'Experiences' },
+        { id: 'home', href: '/', icon: 'home', label: 'Home' },
+        { id: 'experiences', href: '/experiences/', icon: 'compass', label: 'Experiences' },
         { id: 'add-trigger', icon: 'plus', label: 'Add' },
-        { id: 'calendar', icon: 'calendar', label: 'Calendar' },
-        { id: 'profile', icon: 'user', label: 'Profile' }
+        { id: 'calendar', href: '/calendar/', icon: 'calendar', label: 'Calendar' },
+        { id: 'profile', href: '/profile/', icon: 'user', label: 'Profile' }
       ];
 
       return `
@@ -6240,10 +6249,10 @@
             }
             const active = item.id === 'profile' ? isOwnProfileRoute : state.route === item.id;
             return `
-              <button type="button" onclick="window.Sensoory.navigate('${item.id}')" class="flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1.5 rounded-2xl transition ${active ? 'bg-[#F6D978] text-[#222222] font-bold' : 'text-[#666666] hover:text-[#222222]'}">
+              <a href="${item.href}" onclick="window.Sensoory.handleLink(event, '${item.id}')" ${active ? 'aria-current="page"' : ''} class="flex-1 min-w-0 flex flex-col items-center justify-center px-1 py-1.5 rounded-2xl transition ${active ? 'bg-[#F6D978] text-[#222222] font-bold' : 'text-[#666666] hover:text-[#222222]'}">
                 <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'stroke-[2.4]' : ''}"></i>
                 <span class="text-[10px] leading-tight mt-0.5 whitespace-nowrap">${item.label}</span>
-              </button>
+              </a>
             `;
           }).join('')}
         </nav>
@@ -6288,11 +6297,13 @@
 
             <div class="flex flex-col items-start md:items-end gap-4 w-full md:w-auto">
               <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-[#858585]">
-                <button onclick="window.Sensoory.navigate('experiences')" class="hover:text-[#222222]">Experience Archive</button>
-                <button onclick="window.Sensoory.navigate('lists')" class="hover:text-[#222222]">Lists</button>
-                <button onclick="window.Sensoory.navigate('showdowns')" class="hover:text-[#222222]">Showdowns</button>
-                <button onclick="window.Sensoory.navigate('members')" class="hover:text-[#222222]">Members</button>
-                <button onclick="window.Sensoory.navigate('guidelines')" class="hover:text-[#222222]">Guidelines</button> · <button type="button" onclick="window.Sensoory.navigate('contact')" class="hover:underline">Help &amp; Contact</button> · <a href="/blog/" onclick="event.preventDefault(); window.Sensoory.navigate('blog')" class="hover:underline">Stories</a><button type="button" class="hidden"> & Safety</button>
+                <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences')" class="hover:text-[#222222]">Experience Archive</a>
+                <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="hover:text-[#222222]">Lists</a>
+                <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="hover:text-[#222222]">Stories</a>
+                <a href="/showdowns/" onclick="window.Sensoory.handleLink(event, 'showdowns')" class="hover:text-[#222222]">Showdowns</a>
+                <a href="/members/" onclick="window.Sensoory.handleLink(event, 'members')" class="hover:text-[#222222]">Members</a>
+                <a href="/guidelines/" onclick="window.Sensoory.handleLink(event, 'guidelines')" class="hover:text-[#222222]">Guidelines</a>
+                <a href="/contact/" onclick="window.Sensoory.handleLink(event, 'contact')" class="hover:text-[#222222]">Help &amp; Contact</a>
                 <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="hover:text-[#222222]">Device Storage${getLocalMediaStats().count > 0 ? ` (${formatBytes(getLocalMediaStats().totalBytes)})` : ''}</button>
                 ${isAdmin ? (() => {
                   const openCnt = state.reports.filter((r) => r.status === 'open').length;
@@ -6364,7 +6375,7 @@
         return `
           <article class="bg-white border border-[#EAE8E1] rounded-2xl p-4 shadow-editorial flex flex-col justify-between gap-3">
             <div>
-              <a href="/experience/${encodeURIComponent(exp.slug || exp.id)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="block font-display font-bold text-sm text-[#222222] hover:underline leading-snug">${escapeHtml(exp.title)}</a>
+              <a href="/experience/${encodeURIComponent(exp.slug || exp.id)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="block font-display font-bold text-sm text-[#222222] hover:underline leading-snug">${escapeHtml(exp.title)}</a>
               <p class="text-xs text-[#666666] mt-1 line-clamp-2">${escapeHtml(exp.description || '')}</p>
             </div>
             <div class="flex items-center gap-1.5 pt-2 border-t border-[#EAE8E1]">
@@ -6379,9 +6390,9 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-10 animate-view">
           <div class="bg-white border border-[#EAE8E1] rounded-3xl p-7 sm:p-10 shadow-editorial">
             <div class="flex flex-wrap items-center gap-2 text-xs text-[#858585] mb-3">
-              <a href="/" onclick="event.preventDefault(); window.Sensoory.navigate('home')" class="hover:underline">Home</a>
+              <a href="/" onclick="window.Sensoory.handleLink(event, 'home')" class="hover:underline">Home</a>
               <span>/</span>
-              <span>Countries</span>
+              <a href="/discover/" onclick="window.Sensoory.handleLink(event, 'discover')" class="hover:underline">Discover</a>
               <span>/</span>
               <span class="text-[#222222] font-semibold">${escapeHtml(cp.region)}</span>
             </div>
@@ -6392,8 +6403,8 @@
               <span><strong>Seasons in ${escapeHtml(cp.name)}:</strong> ${escapeHtml(cp.seasonNote)}</span>
             </div>
             <div class="flex flex-wrap gap-3 mt-6">
-              <button type="button" onclick="window.Sensoory.navigate('list-detail', { listId: 'list-country-${cp.slug}' })" class="px-5 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">Open 12-item ${escapeHtml(cp.name)} List</button>
-              <button type="button" onclick="window.Sensoory.navigate('experiences', { country: '${escapeJsAttr(cp.name)}' })" class="px-5 py-2.5 rounded-xl bg-[#222222] text-white font-display font-semibold text-xs">Filter Archive by ${escapeHtml(cp.name)}</button>
+              <a href="/lists/feelings-of-${encodeURIComponent(cp.slug)}/" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: 'list-country-${cp.slug}' })" class="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">Open 12-item ${escapeHtml(cp.name)} List</a>
+              <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences', { country: '${escapeJsAttr(cp.name)}' })" class="inline-flex items-center px-5 py-2.5 rounded-xl bg-[#222222] text-white font-display font-semibold text-xs">Filter Archive by ${escapeHtml(cp.name)}</a>
             </div>
           </div>
 
@@ -6403,16 +6414,16 @@
           </section>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            ${foodExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Food & Drink Moments</h3><ul class="space-y-2 text-sm text-[#444444]">${foodExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
-            ${natureExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Nature & Weather</h3><ul class="space-y-2 text-sm text-[#444444]">${natureExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
-            ${cityExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">City & Everyday Streets</h3><ul class="space-y-2 text-sm text-[#444444]">${cityExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
-            ${homeExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Home, Family & Quiet Life</h3><ul class="space-y-2 text-sm text-[#444444]">${homeExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
+            ${foodExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Food & Drink Moments</h3><ul class="space-y-2 text-sm text-[#444444]">${foodExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
+            ${natureExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Nature & Weather</h3><ul class="space-y-2 text-sm text-[#444444]">${natureExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
+            ${cityExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">City & Everyday Streets</h3><ul class="space-y-2 text-sm text-[#444444]">${cityExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
+            ${homeExps.length ? `<section class="bg-[#FAF9F5] border border-[#EAE8E1] rounded-3xl p-6 space-y-3"><h3 class="font-display font-bold text-lg text-[#222222]">Home, Family & Quiet Life</h3><ul class="space-y-2 text-sm text-[#444444]">${homeExps.map((e) => `<li><a href="/experience/${encodeURIComponent(e.slug)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${e.id}' })" class="hover:underline font-medium">${escapeHtml(e.title)}</a></li>`).join('')}</ul></section>` : ''}
           </div>
 
           <section class="pt-4 border-t border-[#EAE8E1]">
             <h2 class="font-display font-bold text-sm uppercase tracking-wider text-[#858585] mb-3">Related Countries</h2>
             <div class="flex flex-wrap gap-3">
-              ${relatedCountries.map((rc) => `<a href="/countries/${rc.slug}" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${rc.slug}' })" class="px-4 py-2.5 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-sm font-semibold text-[#222222] transition">${rc.flag} ${escapeHtml(rc.name)} →</a>`).join('')}
+              ${relatedCountries.map((rc) => `<a href="/countries/${rc.slug}/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: '${rc.slug}' })" class="px-4 py-2.5 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-sm font-semibold text-[#222222] transition">${rc.flag} ${escapeHtml(rc.name)} →</a>`).join('')}
             </div>
           </section>
         </div>
@@ -6677,7 +6688,7 @@
                   <article class="bg-white border border-[#EAE8E1] rounded-2xl p-5 shadow-editorial space-y-3">
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <a href="/experience/${encodeURIComponent(m.exp.slug || m.exp.id)}" onclick="event.preventDefault(); window.Sensoory.navigate('experience-detail', { experienceId: '${m.exp.id}' })" class="font-display font-bold text-sm text-[#222222] hover:underline">${escapeHtml(m.exp.title)}</a>
+                        <a href="/experience/${encodeURIComponent(m.exp.slug || m.exp.id)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${m.exp.id}' })" class="font-display font-bold text-sm text-[#222222] hover:underline">${escapeHtml(m.exp.title)}</a>
                         <p class="text-[11px] text-[#858585] mt-0.5">${escapeHtml(m.dateLabel)}: ${escapeHtml(m.dateStr)}${m.leapLabel ? ` · <span class="text-[#6A5308] font-semibold">${escapeHtml(m.leapLabel)}</span>` : ''}</p>
                       </div>
                       ${m.rating ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[#FDF7DF] text-[#6A5308] border border-[#F6D978]">${Number(m.rating).toFixed(1)}★</span>` : ''}
@@ -6691,7 +6702,7 @@
                       </div>
                     ` : ''}
                     <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#EAE8E1]">
-                      <button type="button" onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${m.exp.id}' })" class="px-2.5 py-1 rounded-lg bg-[#FAF9F5] border border-[#EAE8E1] text-[11px] font-semibold text-[#222222]">View</button>
+                      <a href="/experience/${encodeURIComponent(m.exp.slug || m.exp.id)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${m.exp.id}' })" class="px-2.5 py-1 rounded-lg bg-[#FAF9F5] border border-[#EAE8E1] text-[11px] font-semibold text-[#222222]">View</a>
                       <button type="button" onclick="window.Sensoory.openReviewModal('${m.exp.id}')" class="px-2.5 py-1 rounded-lg bg-[#F6D978] text-[11px] font-bold text-[#222222]">Log Again / How does this feel now?</button>
                       <button type="button" onclick="window.Sensoory.openShareMemoryModal('${m.id}')" class="px-2.5 py-1 rounded-lg bg-white border border-[#EAE8E1] text-[11px] font-semibold text-[#222222]">Share</button>
                       <button type="button" onclick="window.Sensoory.hideMemory('${m.id}')" class="ml-auto px-2 py-1 rounded-lg text-[11px] text-[#858585] hover:text-red-600">Hide</button>
@@ -6740,26 +6751,26 @@
           <section class="space-y-3">
             <h2 class="font-display font-bold text-lg text-[#222222]">Where are you going?</h2>
             <div class="flex flex-wrap gap-2.5">
-              ${COUNTRY_PAGES.map((cp) => `<a href="/countries/${cp.slug}" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${cp.slug}' })" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]"><span>${cp.flag}</span><span>${escapeHtml(cp.name)}</span></a>`).join('')}
+              ${COUNTRY_PAGES.map((cp) => `<a href="/countries/${cp.slug}/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: '${cp.slug}' })" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]"><span>${cp.flag}</span><span>${escapeHtml(cp.name)}</span></a>`).join('')}
             </div>
           </section>
           <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <button type="button" onclick="window.Sensoory.navigate('lists')" class="text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1">
+            <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="block text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1 transition">
               <p class="font-display font-bold text-base text-[#222222]">Curated Lists</p>
               <p class="text-xs text-[#666666]">Themed sets of human moments to try and save.</p>
-            </button>
-            <button type="button" onclick="window.Sensoory.navigate('showdowns')" class="text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1">
+            </a>
+            <a href="/showdowns/" onclick="window.Sensoory.handleLink(event, 'showdowns')" class="block text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1 transition">
               <p class="font-display font-bold text-base text-[#222222]">Showdowns</p>
               <p class="text-xs text-[#666666]">Vote between two favourite everyday feelings.</p>
-            </button>
-            <button type="button" onclick="window.Sensoory.navigate('members')" class="text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1">
+            </a>
+            <a href="/members/" onclick="window.Sensoory.handleLink(event, 'members')" class="block text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1 transition">
               <p class="font-display font-bold text-base text-[#222222]">Members</p>
               <p class="text-xs text-[#666666]">Explore honest notes from real Sensoory members.</p>
-            </button>
-            <button type="button" onclick="window.Sensoory.navigate('activity')" class="text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1">
+            </a>
+            <a href="/activity/" onclick="window.Sensoory.handleLink(event, 'activity')" class="block text-left bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial space-y-1 transition">
               <p class="font-display font-bold text-base text-[#222222]">Activity</p>
               <p class="text-xs text-[#666666]">Recent community ratings, lists, and notifications.</p>
-            </button>
+            </a>
           </section>
         </div>
       `;
@@ -7520,7 +7531,7 @@
           <div class="max-w-3xl mx-auto px-4 pt-12 text-center space-y-4">
             <h1 class="font-display font-extrabold text-2xl text-[#222222]">Story not found</h1>
             <p class="text-sm text-[#666666]">This story may have moved or is still in draft.</p>
-            <button type="button" onclick="window.Sensoory.navigate('blog')" class="px-5 py-2.5 rounded-xl bg-[#F6D978] text-[#222222] font-display font-bold text-sm">Browse all stories</button>
+            <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="inline-block px-5 py-2.5 rounded-xl bg-[#F6D978] text-[#222222] font-display font-bold text-sm">Browse all stories</a>
           </div>
         `;
       }
@@ -8122,9 +8133,9 @@
                   <button type="button" onclick="window.Sensoory.openHowItWorks()" class="text-xs font-semibold text-[#555555] hover:text-[#222222] underline underline-offset-4 transition py-1">
                     See how it works
                   </button>
-                  <button type="button" onclick="window.Sensoory.navigate('calendar')" class="text-xs font-semibold text-[#6A5308] hover:text-[#222222] transition py-1">
+                  <a href="/calendar/" onclick="window.Sensoory.handleLink(event, 'calendar')" class="text-xs font-semibold text-[#6A5308] hover:text-[#222222] transition py-1">
                     Open full calendar →
-                  </button>
+                  </a>
                 </div>
               </div>
               <div class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -8167,7 +8178,7 @@
           <section>
             <div class="flex items-center justify-between mb-3">
               <h2 class="font-display font-bold text-xs uppercase tracking-wider text-[#858585]">Browse by sensation & theme</h2>
-              <button onclick="window.Sensoory.navigate('experiences', { category: 'All' })" class="text-xs font-semibold text-[#222222] hover:underline">All 13 categories →</button>
+              <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences', { category: 'All' })" class="text-xs font-semibold text-[#222222] hover:underline">All 13 categories →</a>
             </div>
             <div class="flex items-center gap-2 overflow-x-auto no-scrollbar chip-scroll-row pb-1.5">
               ${CATEGORIES.map((cat) => `
@@ -8188,7 +8199,7 @@
                   <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">Private Memories · On This Day</p>
                   <p class="font-display font-bold text-sm text-[#222222] mt-0.5">You have ${pluralize(mData.totalCount, 'memory', 'memories')} from this date in past years.</p>
                 </div>
-                <button type="button" onclick="window.Sensoory.navigate('profile', { tab: 'memories' })" class="px-4 py-2 rounded-xl bg-[#222222] text-white text-xs font-display font-bold">Open Memories →</button>
+                <a href="/profile/" onclick="window.Sensoory.handleLink(event, 'profile', { tab: 'memories' })" class="px-4 py-2 rounded-xl bg-[#222222] text-white text-xs font-display font-bold">Open Memories →</a>
               </section>
             `;
           })()}
@@ -8201,7 +8212,7 @@
             </div>
             <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar chip-scroll-row pb-1.5">
               ${COUNTRY_PAGES.map((cp) => `
-                <a href="/countries/${cp.slug}" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${cp.slug}' })" class="shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-[#EAE8E1] hover:border-[#222222] shadow-editorial text-xs font-semibold text-[#222222] transition">
+                <a href="/countries/${cp.slug}/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: '${cp.slug}' })" class="shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white border border-[#EAE8E1] hover:border-[#222222] shadow-editorial text-xs font-semibold text-[#222222] transition">
                   <span aria-hidden="true">${cp.flag}</span>
                   <span>${escapeHtml(cp.name)}</span>
                 </a>
@@ -8211,7 +8222,9 @@
 
           <!-- Daily Experience + Active Showdown Row (P2.1) -->
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            ${dailyExp ? `
+            ${dailyExp ? (() => {
+              const dailyHref = `/experience/${encodeURIComponent(dailyExp.slug || slugify(dailyExp.title) || dailyExp.id)}/`;
+              return `
               <div class="lg:col-span-6 bg-white border border-[#EAE8E1] rounded-3xl p-6 shadow-editorial flex flex-col justify-between">
                 <div>
                   <div class="flex items-center justify-between gap-2 mb-3">
@@ -8222,12 +8235,14 @@
                     <span class="text-[11px] font-medium text-[#858585]">${formatExactDate(Date.now())}</span>
                   </div>
                   <div class="flex flex-col sm:flex-row gap-4 items-stretch">
-                    <div onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${dailyExp.id}' })" class="cursor-pointer sm:w-40 rounded-2xl overflow-hidden border border-[#EAE8E1] shrink-0">
+                    <a href="${dailyHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${dailyExp.id}' })" class="block cursor-pointer sm:w-40 rounded-2xl overflow-hidden border border-[#EAE8E1] shrink-0" aria-label="${escapeHtml(dailyExp.title)}">
                       ${renderExperienceCover(dailyExp, 'h-32 sm:h-full')}
-                    </div>
+                    </a>
                     <div class="flex-1 min-w-0">
-                      <h3 onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${dailyExp.id}' })" class="cursor-pointer font-display font-extrabold text-xl text-[#222222] hover:underline leading-snug">
-                        ${escapeHtml(dailyExp.title)}
+                      <h3 class="font-display font-extrabold text-xl text-[#222222] leading-snug">
+                        <a href="${dailyHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${dailyExp.id}' })" class="hover:underline">
+                          ${escapeHtml(dailyExp.title)}
+                        </a>
                       </h3>
                       <p class="text-xs text-[#858585] mt-1.5 line-clamp-3 leading-relaxed">${escapeHtml(dailyExp.description)}</p>
                       <p class="text-[11px] text-[#858585] mt-2">
@@ -8238,10 +8253,11 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-[#EAE8E1]">
                   <button type="button" onclick="window.Sensoory.openReviewModal('${dailyExp.id}')" class="px-4 py-2 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">Log Today's Pick</button>
-                  <button type="button" onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${dailyExp.id}' })" class="px-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">View details →</button>
+                  <a href="${dailyHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${dailyExp.id}' })" class="px-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">View details →</a>
                 </div>
               </div>
-            ` : ''}
+              `;
+            })() : ''}
 
             ${sdLeft && sdRight ? `
               <div class="lg:col-span-6 bg-white border border-[#EAE8E1] rounded-3xl p-6 shadow-editorial flex flex-col justify-between">
@@ -8251,7 +8267,7 @@
                       <i data-lucide="swords" class="w-3.5 h-3.5"></i>
                       Showdown
                     </span>
-                    <button type="button" onclick="window.Sensoory.navigate('showdowns')" class="text-xs font-semibold text-[#222222] hover:underline">All showdowns →</button>
+                    <a href="/showdowns/" onclick="window.Sensoory.handleLink(event, 'showdowns')" class="text-xs font-semibold text-[#222222] hover:underline">All showdowns →</a>
                   </div>
                   <h3 class="font-display font-extrabold text-xl text-[#222222] mb-3">${escapeHtml(activeShowdown.question)}</h3>
                   <div class="grid grid-cols-2 gap-3">
@@ -8291,7 +8307,9 @@
           </section>
 
           <!-- Mood-Aware Surprise Me Discovery (P2.1) -->
-          ${surpriseExp ? `
+          ${surpriseExp ? (() => {
+            const surpriseHref = `/experience/${encodeURIComponent(surpriseExp.slug || slugify(surpriseExp.title) || surpriseExp.id)}/`;
+            return `
             <section class="bg-white border border-[#EAE8E1] rounded-3xl p-6 sm:p-8 shadow-editorial space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -8315,13 +8333,15 @@
               </div>
 
               <div class="flex flex-col lg:flex-row items-stretch gap-6">
-                <div onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${surpriseExp.id}' })" class="cursor-pointer lg:w-80 rounded-2xl overflow-hidden border border-[#EAE8E1] shrink-0">
+                <a href="${surpriseHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${surpriseExp.id}' })" class="block cursor-pointer lg:w-80 rounded-2xl overflow-hidden border border-[#EAE8E1] shrink-0" aria-label="${escapeHtml(surpriseExp.title)}">
                   ${renderExperienceCover(surpriseExp, 'h-48 lg:h-full')}
-                </div>
+                </a>
                 <div class="flex-1 flex flex-col justify-between">
                   <div>
-                    <h3 onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${surpriseExp.id}' })" class="cursor-pointer font-display font-extrabold text-2xl text-[#222222] hover:underline">
-                      ${escapeHtml(surpriseExp.title)}
+                    <h3 class="font-display font-extrabold text-2xl text-[#222222]">
+                      <a href="${surpriseHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${surpriseExp.id}' })" class="hover:underline">
+                        ${escapeHtml(surpriseExp.title)}
+                      </a>
                     </h3>
                     <div class="flex items-center gap-2.5 mt-2">
                       ${surpriseStats.totalRatings > 0
@@ -8336,12 +8356,13 @@
                     <button type="button" onclick="window.Sensoory.toggleTried('${surpriseExp.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${surpriseRec.tried ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222]'}">${surpriseRec.tried ? 'Tried ✓' : 'Mark Tried'}</button>
                     <button type="button" onclick="window.Sensoory.toggleWantToTry('${surpriseExp.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold border transition ${surpriseRec.wantToTry ? 'bg-[#FDF7DF] border-[#F6D978] text-[#6A5308]' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222]'}">${surpriseRec.wantToTry ? 'Saved ✓' : 'Want to Try'}</button>
                     <button type="button" onclick="window.Sensoory.openReviewModal('${surpriseExp.id}')" class="px-4 py-2 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs transition">Log / Review</button>
-                    <button type="button" onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${surpriseExp.id}' })" class="px-4 py-2 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold text-xs transition">Open page →</button>
+                    <a href="${surpriseHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${surpriseExp.id}' })" class="px-4 py-2 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold text-xs transition">Open page →</a>
                   </div>
                 </div>
               </div>
             </section>
-          ` : ''}
+            `;
+          })() : ''}
 
           <!-- Trending or Honest Editor's Picks -->
           <section>
@@ -8350,7 +8371,7 @@
                 <h2 class="font-display font-bold text-2xl text-[#222222]">${featuredSectionTitle}</h2>
                 <p class="text-sm text-[#858585] mt-0.5">${featuredSectionSub}</p>
               </div>
-              <button onclick="window.Sensoory.navigate('experiences')" class="text-sm font-semibold text-[#222222] hover:underline">View all →</button>
+              <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences')" class="text-sm font-semibold text-[#222222] hover:underline">View all →</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               ${featured.map((exp) => renderExperienceCard(exp)).join('')}
@@ -8379,14 +8400,15 @@
                 <h2 class="font-display font-bold text-2xl text-[#222222]">Curated experience lists</h2>
                 <p class="text-sm text-[#858585] mt-0.5">Track your progress across themed canons and bucket lists</p>
               </div>
-              <button onclick="window.Sensoory.navigate('lists')" class="text-sm font-semibold text-[#222222] hover:underline">All lists →</button>
+              <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="text-sm font-semibold text-[#222222] hover:underline">All lists →</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               ${featuredLists.map((lst) => {
                 const items = (lst.experienceIds || []).map(resolveCanonicalExpId).map((id) => approved.find((e) => e.id === id)).filter(Boolean);
                 const triedInList = items.filter((e) => getUserExpRecord(e.id).tried).length;
+                const listHref = `/lists/${encodeURIComponent(lst.slug || slugify(lst.title) || lst.id)}/`;
                 return `
-                  <article onclick="window.Sensoory.navigate('list-detail', { listId: '${lst.id}' })" class="cursor-pointer bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-4 shadow-editorial flex flex-col justify-between transition">
+                  <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="block cursor-pointer bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-4 shadow-editorial flex flex-col justify-between transition">
                     <div>
                       <div class="grid grid-cols-2 gap-1.5 mb-3">
                         ${items.slice(0, 4).map((e) => `<div class="rounded-lg overflow-hidden border border-[#EAE8E1]">${renderExperienceCover(e, 'h-14')}</div>`).join('')}
@@ -8395,11 +8417,50 @@
                       <h3 class="font-display font-bold text-sm text-[#222222] leading-snug line-clamp-2">${escapeHtml(lst.title)}</h3>
                       <p class="text-[11px] text-[#858585] mt-1">${pluralize(items.length, 'experience')}${triedInList > 0 ? ` · You've tried ${triedInList}` : ''}</p>
                     </div>
-                  </article>
+                  </a>
                 `;
               }).join('')}
             </div>
           </section>
+
+          <!-- Latest Stories -->
+          ${(() => {
+            const homeStories = (state.blogPosts || SEED_BLOG_POSTS)
+              .filter((p) => p && p.slug && p.status === 'published')
+              .slice(0, 4);
+            if (!homeStories.length) return '';
+            return `
+              <section>
+                <div class="flex items-end justify-between gap-3 mb-5">
+                  <div>
+                    <h2 class="font-display font-bold text-2xl text-[#222222]">Latest stories</h2>
+                    <p class="text-sm text-[#858585] mt-0.5">Calm essays on small everyday pleasures, nostalgia, and travel feelings</p>
+                  </div>
+                  <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="text-sm font-semibold text-[#222222] hover:underline shrink-0">All stories →</a>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  ${homeStories.map((post) => `
+                    <article class="bg-white border border-[#EAE8E1] hover:border-[#222222] rounded-2xl p-5 shadow-editorial flex flex-col justify-between gap-3 transition">
+                      <div class="space-y-2">
+                        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                          <span class="px-2.5 py-0.5 rounded-full bg-[#FDF7DF] border border-[#F6D978] text-[#6A5308]">${escapeHtml(post.pillar || 'Story')}</span>
+                          ${post.publishedAt ? `<span class="text-[#858585]">${escapeHtml(post.updatedAt || post.publishedAt)}</span>` : ''}
+                        </div>
+                        <h3 class="font-display font-bold text-base sm:text-lg text-[#222222] leading-snug">
+                          <a href="/blog/${encodeURIComponent(post.slug)}/" onclick="window.Sensoory.handleLink(event, 'blog-detail', { blogSlug: '${escapeHtml(post.slug)}' })" class="hover:underline">${escapeHtml(post.title)}</a>
+                        </h3>
+                        <p class="text-xs sm:text-sm text-[#666666] leading-relaxed line-clamp-2">${escapeHtml(post.description || '')}</p>
+                      </div>
+                      <div class="pt-2 border-t border-[#EAE8E1] flex items-center justify-between text-xs">
+                        <span class="text-[#858585]">By ${escapeHtml(post.author || 'Ruban Rajasekaran')}</span>
+                        <a href="/blog/${encodeURIComponent(post.slug)}/" onclick="window.Sensoory.handleLink(event, 'blog-detail', { blogSlug: '${escapeHtml(post.slug)}' })" class="font-semibold text-[#222222] hover:underline">Read story →</a>
+                      </div>
+                    </article>
+                  `).join('')}
+                </div>
+              </section>
+            `;
+          })()}
 
           <!-- Recent Community Reviews (100% real) -->
           <section>
@@ -8408,7 +8469,7 @@
                 <h2 class="font-display font-bold text-2xl text-[#222222]">Recent community reviews</h2>
                 <p class="text-sm text-[#858585] mt-0.5">Real field notes from members logging what life feels like</p>
               </div>
-              <button onclick="window.Sensoory.navigate('activity')" class="text-sm font-semibold text-[#222222] hover:underline">Full activity feed →</button>
+              <a href="/activity/" onclick="window.Sensoory.handleLink(event, 'activity')" class="text-sm font-semibold text-[#222222] hover:underline">Full activity feed →</a>
             </div>
             ${recentReviews.length === 0 ? `
               <div class="bg-white border border-[#EAE8E1] rounded-3xl p-8 text-center shadow-editorial">
@@ -8422,25 +8483,28 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 ${recentReviews.map((rev) => {
                   const exp = state.experiences.find((e) => e.id === resolveCanonicalExpId(rev.experienceId));
+                  const expHref = exp ? `/experience/${encodeURIComponent(exp.slug || slugify(exp.title) || exp.id)}/` : '';
+                  const memberHref = `/members/${encodeURIComponent(rev.username || rev.userId)}/`;
+                  const reviewHref = `/review/${encodeURIComponent(rev.id)}/`;
                   const liked = isSignedInMember() && (rev.likes || []).includes(state.user.uid);
                   const commentCount = state.comments.filter((c) => c.targetType === 'review' && c.targetId === rev.id).length;
                   return `
                     <article class="bg-white border border-[#EAE8E1] rounded-2xl p-5 shadow-editorial flex flex-col justify-between">
                       <div>
                         <div class="flex items-center justify-between gap-3 mb-3">
-                          <button type="button" onclick="window.Sensoory.navigate('profile', { profileId: '${rev.userId}' })" class="flex items-center gap-2.5 text-left group">
+                          <a href="${memberHref}" onclick="window.Sensoory.handleLink(event, 'profile', { profileId: '${rev.userId}' })" class="flex items-center gap-2.5 text-left group">
                             ${renderUserAvatar(state.usersMap[rev.userId] || { id: rev.userId, username: rev.username, avatar: rev.userAvatar }, 'w-8 h-8', 'rounded-full', 'text-xs')}
                             <div>
                               <p class="text-xs font-bold text-[#222222] group-hover:underline">@${escapeHtml(rev.username)}</p>
                               <p class="text-[11px] text-[#858585]" title="${escapeHtml(formatExactDate(rev.createdAt))}">${formatRelativeTime(rev.createdAt)}</p>
                             </div>
-                          </button>
+                          </a>
                           <div class="flex items-center gap-1.5">
                             ${renderStarsDisplay(rev.rating, 13, 'hr-' + rev.id)}
                             <span class="text-xs font-bold text-[#222222]">${Number(rev.rating).toFixed(1)}</span>
                           </div>
                         </div>
-                        ${exp ? `<button type="button" onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="text-xs font-bold text-[#6A5308] bg-[#FDF7DF] px-2.5 py-1 rounded-lg hover:bg-[#F6D978] transition mb-2 inline-block">${escapeHtml(exp.title)}</button>` : ''}
+                        ${exp ? `<a href="${expHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="text-xs font-bold text-[#6A5308] bg-[#FDF7DF] px-2.5 py-1 rounded-lg hover:bg-[#F6D978] transition mb-2 inline-block">${escapeHtml(exp.title)}</a>` : ''}
                         ${rev.title ? `<h4 class="font-display font-bold text-base text-[#222222] mb-1">${escapeHtml(rev.title)}</h4>` : ''}
                         <p class="text-sm text-[#444444] leading-relaxed line-clamp-3">${escapeHtml(rev.content)}</p>
                       </div>
@@ -8450,12 +8514,12 @@
                             <i data-lucide="thumbs-up" class="w-3.5 h-3.5 ${liked ? 'fill-[#F6D978]' : ''}"></i>
                             <span>${(rev.likes || []).length} helpful</span>
                           </button>
-                          <button type="button" onclick="window.Sensoory.navigate('review-detail', { reviewId: '${rev.id}' })" class="inline-flex items-center gap-1.5 hover:text-[#222222]">
+                          <a href="${reviewHref}" onclick="window.Sensoory.handleLink(event, 'review-detail', { reviewId: '${rev.id}' })" class="inline-flex items-center gap-1.5 hover:text-[#222222]">
                             <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
                             <span>${commentCount}</span>
-                          </button>
+                          </a>
                         </div>
-                        <button type="button" onclick="window.Sensoory.navigate('review-detail', { reviewId: '${rev.id}' })" class="font-semibold text-[#222222] hover:underline">Read review →</button>
+                        <a href="${reviewHref}" onclick="window.Sensoory.handleLink(event, 'review-detail', { reviewId: '${rev.id}' })" class="font-semibold text-[#222222] hover:underline">Read review →</a>
                       </div>
                     </article>
                   `;
@@ -8782,10 +8846,10 @@
       return `
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-10 animate-view">
           <div class="flex items-center justify-between gap-2 text-xs text-[#858585]">
-            <button type="button" onclick="window.Sensoory.navigate('experiences')" class="inline-flex items-center gap-1 hover:text-[#222222] font-medium">
+            <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences')" class="inline-flex items-center gap-1 hover:text-[#222222] font-medium">
               <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
               <span>Back to Experiences</span>
-            </button>
+            </a>
             <span class="font-mono text-[11px] bg-white border border-[#EAE8E1] px-2.5 py-0.5 rounded-md truncate max-w-[220px] sm:max-w-none">#e/${escapeHtml(exp.slug || exp.id)}</span>
           </div>
 
@@ -9062,12 +9126,15 @@
                 <div class="bg-white border border-[#EAE8E1] rounded-2xl p-5 space-y-3 shadow-editorial">
                   <h3 class="font-display font-bold text-base text-[#222222]">In These Lists (${inLists.length})</h3>
                   <div class="space-y-2">
-                    ${inLists.map((lst) => `
-                      <button type="button" onclick="window.Sensoory.navigate('list-detail', { listId: '${lst.id}' })" class="w-full text-left p-2.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] transition">
+                    ${inLists.map((lst) => {
+                      const listHref = `/lists/${encodeURIComponent(lst.slug || slugify(lst.title) || lst.id)}/`;
+                      return `
+                      <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="block w-full text-left p-2.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] transition">
                         <p class="text-xs font-bold text-[#222222] truncate">${escapeHtml(lst.title)}</p>
                         <p class="text-[11px] text-[#858585]">${pluralize((lst.experienceIds || []).length, 'experience')} · by ${escapeHtml(lst.username)}</p>
-                      </button>
-                    `).join('')}
+                      </a>
+                      `;
+                    }).join('')}
                   </div>
                 </div>
               ` : ''}
@@ -9284,6 +9351,7 @@
                 const triedCount = items.filter((e) => getUserExpRecord(e.id).tried).length;
                 const liked = isSignedInMember() && (lst.likes || []).includes(state.user.uid);
                 const commentCount = state.comments.filter((c) => c.targetType === 'list' && c.targetId === lst.id).length;
+                const listHref = `/lists/${encodeURIComponent(lst.slug || slugify(lst.title) || lst.id)}/`;
 
                 return `
                   <article class="bg-white border border-[#EAE8E1] hover:border-[#D5D1C4] rounded-2xl p-6 shadow-editorial flex flex-col justify-between transition">
@@ -9298,8 +9366,10 @@
                         </span>
                       </div>
 
-                      <h2 onclick="window.Sensoory.navigate('list-detail', { listId: '${lst.id}' })" class="cursor-pointer font-display font-bold text-xl text-[#222222] hover:underline">
-                        ${escapeHtml(lst.title)}
+                      <h2 class="font-display font-bold text-xl text-[#222222]">
+                        <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="hover:underline">
+                          ${escapeHtml(lst.title)}
+                        </a>
                       </h2>
                       <p class="text-sm text-[#858585] mt-1.5 line-clamp-2">${escapeHtml(lst.description || '')}</p>
 
@@ -9314,9 +9384,9 @@
 
                       <div class="grid grid-cols-4 gap-2 mt-4">
                         ${items.slice(0, 4).map((exp) => `
-                          <div onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="cursor-pointer rounded-xl overflow-hidden border border-[#EAE8E1]" title="${escapeHtml(exp.title)}">
+                          <a href="/experience/${encodeURIComponent(exp.slug || slugify(exp.title) || exp.id)}/" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="block cursor-pointer rounded-xl overflow-hidden border border-[#EAE8E1]" title="${escapeHtml(exp.title)}" aria-label="${escapeHtml(exp.title)}">
                             ${renderExperienceCover(exp, 'h-16')}
-                          </div>
+                          </a>
                         `).join('')}
                       </div>
                     </div>
@@ -9327,14 +9397,14 @@
                           <i data-lucide="heart" class="w-4 h-4 ${liked ? 'fill-[#F6D978] text-[#222222]' : ''}"></i>
                           <span>${pluralize((lst.likes || []).length, 'like')}</span>
                         </button>
-                        <button type="button" onclick="window.Sensoory.navigate('list-detail', { listId: '${lst.id}' })" class="inline-flex items-center gap-1 text-[#858585] hover:text-[#222222]">
+                        <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="inline-flex items-center gap-1 text-[#858585] hover:text-[#222222]">
                           <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
                           <span>${commentCount}</span>
-                        </button>
+                        </a>
                       </div>
-                      <button type="button" onclick="window.Sensoory.navigate('list-detail', { listId: '${lst.id}' })" class="font-display font-bold text-[#222222] hover:underline">
+                      <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="font-display font-bold text-[#222222] hover:underline">
                         Open List →
-                      </button>
+                      </a>
                     </div>
                   </article>
                 `;
@@ -9353,7 +9423,7 @@
             <div class="bg-white border border-[#EAE8E1] rounded-3xl p-8 shadow-editorial space-y-3">
               <h1 class="font-display font-bold text-xl text-[#222222]">List not found</h1>
               <p class="text-xs text-[#858585]">This list may have been removed or set to private.</p>
-              <button type="button" onclick="window.Sensoory.navigate('lists')" class="mt-2 px-5 py-2.5 rounded-xl bg-[#F6D978] text-[#222222] font-display font-bold text-xs">Browse Lists</button>
+              <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="inline-block mt-2 px-5 py-2.5 rounded-xl bg-[#F6D978] text-[#222222] font-display font-bold text-xs">Browse Lists</a>
             </div>
           </div>
         `;
@@ -9370,10 +9440,10 @@
 
       return `
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8 animate-view">
-          <button type="button" onclick="window.Sensoory.navigate('lists')" class="inline-flex items-center gap-1.5 text-xs font-medium text-[#858585] hover:text-[#222222]">
+          <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="inline-flex items-center gap-1.5 text-xs font-medium text-[#858585] hover:text-[#222222]">
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
             <span>Back to all lists</span>
-          </button>
+          </a>
 
           <div class="bg-white border border-[#EAE8E1] rounded-3xl p-6 sm:p-8 shadow-editorial space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -10839,6 +10909,16 @@
     // =========================================================================
     window.Sensoory = {
       navigate,
+      handleLink(event, route, params = {}) {
+        if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (typeof event.button === 'number' && event.button !== 0))) {
+          return;
+        }
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        navigate(route, params);
+      },
       closeMemberProfile,
       closeModal,
       openAuthModal,

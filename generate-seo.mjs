@@ -15,6 +15,56 @@ const FS_BASE = `https://firestore.googleapis.com/v1/${BASE_PATH}`;
 const DIST_DIR = path.resolve('dist');
 const TODAY = new Date().toISOString().slice(0, 10);
 
+// Phase 1 priority sitemap allowlists (all other pages are still generated and live)
+const PRIORITY_LIST_SLUGS = new Set([
+  '25-experiences-everyone-should-try',
+  'small-human-pleasures',
+  'things-that-instantly-calm-you-down',
+  'childhood-in-tamil-nadu',
+  'zero-dollar-dopamine-hits',
+  'peak-rainy-day-coziness',
+  'quiet-joys-of-being-happily-alone',
+  'tactile-pleasures-for-sensory-seekers',
+  'nostalgia-straight-from-childhood',
+  'small-acts-of-self-care-that-actually-work',
+  'heavy-days-honest-feelings',
+  'unforgettable-travel-rituals'
+]);
+
+const PRIORITY_EXPERIENCE_SLUGS = new Set([
+  'turning-over-your-pillow-to-the-cold-side',
+  'putting-your-hand-in-rice',
+  'walking-barefoot-on-grass',
+  'smelling-rain-on-hot-asphalt-petrichor',
+  'sinking-into-freshly-washed-crisp-bed-sheets',
+  'watching-a-thunderstorm-from-indoors',
+  'listening-to-rain-tap-on-a-car-roof',
+  'drinking-ice-cold-water-at-3-am',
+  'swimming-in-the-sea-at-night',
+  'cancelling-plans-you-secretly-didn-t-want-to-attend'
+]);
+
+function toValidLastmod(val) {
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      return trimmed <= TODAY ? trimmed : null;
+    }
+    const ms = Date.parse(trimmed);
+    if (!Number.isNaN(ms)) {
+      const iso = new Date(ms).toISOString().slice(0, 10);
+      return iso <= TODAY ? iso : null;
+    }
+    return null;
+  }
+  if (typeof val === 'number' && Number.isFinite(val) && val > 946684800000) {
+    const iso = new Date(val).toISOString().slice(0, 10);
+    return iso <= TODAY ? iso : null;
+  }
+  return null;
+}
+
 function esc(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -232,7 +282,8 @@ async function main() {
         title: (e.adminEdited && e.title) ? e.title : base.title,
         description: (e.adminEdited && typeof e.description === 'string') ? e.description : base.description,
         categories: (e.adminEdited && Array.isArray(e.categories) && e.categories.length) ? e.categories : base.categories,
-        status: e.status || base.status
+        status: e.status || base.status,
+        updatedAt: e.updatedAt || base.updatedAt
       });
     } else {
       expById.set(e.id, e);
@@ -262,7 +313,8 @@ async function main() {
         title: (l.adminEdited && l.title) ? l.title : base.title,
         description: (l.adminEdited && typeof l.description === 'string') ? l.description : base.description,
         visibility: (l.adminEdited && l.visibility) ? l.visibility : base.visibility,
-        experienceIds: (l.adminEdited && Array.isArray(l.experienceIds)) ? l.experienceIds : base.experienceIds
+        experienceIds: (l.adminEdited && Array.isArray(l.experienceIds)) ? l.experienceIds : base.experienceIds,
+        updatedAt: l.updatedAt || base.updatedAt
       });
     } else if (l.visibility === 'public' && l.title && !String(l.userId || '').startsWith('member-')) {
       listById.set(l.id, l);
@@ -310,7 +362,7 @@ async function main() {
     <section><h2>Feelings by Country</h2><ul>${homeCountryLinks}</ul></section>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl(''), priority: '1.0', changefreq: 'daily', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl(''), priority: '1.0', changefreq: 'daily' });
 
   // 2. Experiences index (/experiences/)
   const allExpLinks = publicExps.map((e) => `<li><a href="/experience/${esc(e._slug)}/">${esc(e.title)}</a></li>`).join('\n      ');
@@ -325,7 +377,7 @@ async function main() {
     <ul>${allExpLinks}</ul>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('experiences'), priority: '0.9', changefreq: 'daily', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl('experiences'), priority: '0.9', changefreq: 'daily' });
 
   // 2b. Discover hub (/discover/)
   writeFile('discover/index.html', injectSeo(templateHtml, {
@@ -339,7 +391,7 @@ async function main() {
     <section><h2>Countries</h2><ul>${homeCountryLinks}</ul></section>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('discover'), priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl('discover'), priority: '0.8', changefreq: 'weekly' });
 
   // 3. Lists index (/lists/)
   const allListLinks = publicLists.map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a>: ${esc(l.description || '')}</li>`).join('\n      ');
@@ -354,7 +406,7 @@ async function main() {
     <ul>${allListLinks}</ul>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('lists'), priority: '0.9', changefreq: 'daily', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl('lists'), priority: '0.9', changefreq: 'daily' });
 
   // 3b. Country pages (/countries/<slug>/)
   for (const cp of countryPages) {
@@ -374,7 +426,7 @@ async function main() {
     <section><h2>Experiences in ${esc(cp.name)}</h2><ul>${cExpsHtml}</ul></section>
   </main>`
     }));
-    sitemapUrls.push({ loc: dirUrl(`countries/${cSlug}`), priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+    sitemapUrls.push({ loc: dirUrl(`countries/${cSlug}`), priority: '0.8', changefreq: 'weekly' });
   }
 
   // 3c. Calendar (/calendar/) and Contact (/contact/)
@@ -388,7 +440,7 @@ async function main() {
     <p>Keep a private daily check-in of how you feel, add optional notes, and revisit your month recap without streaks or pressure.</p>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('calendar'), priority: '0.7', changefreq: 'monthly', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl('calendar'), priority: '0.7', changefreq: 'monthly' });
 
   writeFile('contact/index.html', injectSeo(templateHtml, {
     title: 'Help & Contact: Sensoory',
@@ -400,9 +452,9 @@ async function main() {
     <p>Questions, feedback, or suggestions for Sensoory? Reach out anytime.</p>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('contact'), priority: '0.6', changefreq: 'monthly', lastmod: TODAY });
 
   // 4. Individual Experience pages (/experience/<slug>/)
+  // All public experience pages remain generated & live; only signature priority pages enter sitemap.xml
   for (const e of publicExps) {
     const ratingSummary = buildRatingSummaryText(e.id, liveRatings, liveReviews);
     const cats = (e.categories || []).join(', ');
@@ -422,10 +474,18 @@ async function main() {
     <section><h2>Related Experiences</h2><ul>${relatedHtml}</ul></section>
   </main>`
     }));
-    sitemapUrls.push({ loc: dirUrl(`experience/${e._slug}`), priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+    if (PRIORITY_EXPERIENCE_SLUGS.has(e._slug)) {
+      sitemapUrls.push({
+        loc: dirUrl(`experience/${e._slug}`),
+        priority: '0.8',
+        changefreq: 'weekly',
+        lastmod: toValidLastmod(e.updatedAt || e.createdAt)
+      });
+    }
   }
 
   // 5. Individual Public List pages (/lists/<slug>/)
+  // All public list pages remain generated & live; only priority curated lists enter sitemap.xml
   for (const l of publicLists) {
     const items = (l.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
     const itemsHtml = items.map((x) => `<li><a href="/experience/${esc(x.slug || slugify(x.title))}/">${esc(x.title)}</a></li>`).join('\n      ');
@@ -441,10 +501,18 @@ async function main() {
     <ol>${itemsHtml}</ol>
   </main>`
     }));
-    sitemapUrls.push({ loc: dirUrl(`lists/${l._slug}`), priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+    if (PRIORITY_LIST_SLUGS.has(l._slug)) {
+      sitemapUrls.push({
+        loc: dirUrl(`lists/${l._slug}`),
+        priority: '0.8',
+        changefreq: 'weekly',
+        lastmod: toValidLastmod(l.updatedAt || l.createdAt)
+      });
+    }
   }
 
   // 6. Public Member Profile pages (/members/<username>/)
+  // Kept live and prerendered, omitted from priority sitemap.xml
   for (const u of publicMembers) {
     const uname = String(u.username).trim();
     const display = u.displayName || uname;
@@ -460,7 +528,6 @@ async function main() {
     <p>${esc(desc)}</p>
   </main>`
     }));
-    sitemapUrls.push({ loc: dirUrl(`members/${encodeURIComponent(uname)}`), priority: '0.6', changefreq: 'weekly', lastmod: TODAY });
   }
 
   // 6b. Blog & Stories (/blog/, /blog/<slug>/, /blog/rss.xml, /feed.xml, /llms.txt)
@@ -506,8 +573,8 @@ async function main() {
         title: meta.title || file.replace(/\.md$/, ''),
         description: meta.description || '',
         author: meta.author || 'Ruban Rajasekaran',
-        publishedAt: meta.publishedAt || TODAY,
-        updatedAt: meta.updatedAt || meta.publishedAt || TODAY,
+        publishedAt: meta.publishedAt || '',
+        updatedAt: meta.updatedAt || meta.publishedAt || '',
         status: 'published',
         pillar: meta.pillar || 'Stories',
         tags: meta.tags || [],
@@ -533,8 +600,14 @@ async function main() {
   const publishedPosts = Array.from(blogBySlug.values())
     .filter((p) => p && p.slug && p.status === 'published');
 
+  const latestBlogLastmod = publishedPosts
+    .map((p) => toValidLastmod(p.updatedAt || p.publishedAt))
+    .filter(Boolean)
+    .sort()
+    .pop() || null;
+
   const blogListHtml = publishedPosts
-    .map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a> (${esc(p.updatedAt || p.publishedAt || TODAY)}): ${esc(p.description || '')}</li>`)
+    .map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a> (${esc(p.updatedAt || p.publishedAt || '')}): ${esc(p.description || '')}</li>`)
     .join('\n      ');
 
   writeFile('blog/index.html', injectSeo(templateHtml, {
@@ -548,11 +621,12 @@ async function main() {
     <ul>${blogListHtml}</ul>
   </main>`
   }));
-  sitemapUrls.push({ loc: dirUrl('blog'), priority: '0.8', changefreq: 'weekly', lastmod: TODAY });
+  sitemapUrls.push({ loc: dirUrl('blog'), priority: '0.9', changefreq: 'weekly', lastmod: latestBlogLastmod });
 
   for (const p of publishedPosts) {
     const postUrl = dirUrl(`blog/${encodeURIComponent(p.slug)}`);
-    const postLastmod = p.updatedAt || p.publishedAt || TODAY;
+    const postLastmod = toValidLastmod(p.updatedAt || p.publishedAt);
+    const postPublished = toValidLastmod(p.publishedAt) || postLastmod;
     const relExps = (p.relatedExperiences || []).map((id) => expById.get(id)).filter(Boolean);
     const sectionsHtml = (p.sections || []).map((s) => `
       <section id="${esc(s.id)}">
@@ -578,8 +652,8 @@ async function main() {
         description: p.description,
         author: { '@type': 'Person', name: p.author || 'Ruban Rajasekaran' },
         publisher: { '@type': 'Organization', name: 'Sensoory', url: dirUrl('') },
-        datePublished: p.publishedAt || TODAY,
-        dateModified: postLastmod,
+        ...(postPublished ? { datePublished: postPublished } : {}),
+        ...(postLastmod ? { dateModified: postLastmod } : {}),
         mainEntityOfPage: postUrl
       },
       {
@@ -611,7 +685,7 @@ async function main() {
       seoBodyHtml: `<article class="max-w-3xl mx-auto px-4 py-12 space-y-6">
     <nav><a href="/">Home</a> / <a href="/blog/">Stories</a> / ${esc(p.pillar || 'Story')}</nav>
     <h1>${esc(p.title)}</h1>
-    <p>By ${esc(p.author || 'Ruban Rajasekaran')} · Published ${esc(p.publishedAt || TODAY)} · Updated ${esc(postLastmod)}</p>
+    <p>By ${esc(p.author || 'Ruban Rajasekaran')}${postPublished ? ` · Published ${esc(postPublished)}` : ''}${postLastmod ? ` · Updated ${esc(postLastmod)}` : ''}</p>
     <p><strong>Quick answer:</strong> ${esc(p.directAnswer || p.description || '')}</p>
     ${sectionsHtml}
     ${faqHtml}
@@ -664,11 +738,21 @@ ${publishedPosts.map((p) => `- ${p.title}: ${dirUrl(`blog/${encodeURIComponent(p
 `;
   writeFile('llms.txt', llmsTxt);
 
-  // 7. Write sitemap.xml inside dist/ (every URL uses final trailing slash -> 200 OK directly, zero 301s)
+  // 7. Write sitemap.xml inside dist/ (priority pages only, trailing slashes, honest lastmod only)
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...sitemapUrls.map((u) => `  <url>\n    <loc>${esc(u.loc)}</loc>\n    <lastmod>${u.lastmod || TODAY}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`),
+    ...sitemapUrls.map((u) => {
+      const lines = [
+        '  <url>',
+        `    <loc>${esc(u.loc)}</loc>`,
+        ...(u.lastmod ? [`    <lastmod>${esc(u.lastmod)}</lastmod>`] : []),
+        `    <changefreq>${u.changefreq}</changefreq>`,
+        `    <priority>${u.priority}</priority>`,
+        '  </url>'
+      ];
+      return lines.join('\n');
+    }),
     '</urlset>',
     ''
   ].join('\n');
@@ -688,8 +772,10 @@ Sitemap: ${SITE_URL}/sitemap.xml
   // 9. Copy SPA fallback 404.html so any unknown/new dynamic clean URL still boots the app cleanly
   writeFile('404.html', templateHtml);
 
+  const totalGeneratedPages = 7 + publicExps.length + publicLists.length + countryPages.length + publishedPosts.length + publicMembers.length;
   console.log(`[seo] Build complete -> dist/`);
-  console.log(`[seo] Pages generated: ${sitemapUrls.length} (${publicExps.length} experiences, ${publicLists.length} lists, ${countryPages.length} countries, ${publishedPosts.length} blog posts, ${publicMembers.length} public members)`);
+  console.log(`[seo] Pages generated: ${totalGeneratedPages} (${publicExps.length} experiences, ${publicLists.length} lists, ${countryPages.length} countries, ${publishedPosts.length} blog posts, ${publicMembers.length} public members)`);
+  console.log(`[seo] Priority sitemap URLs: ${sitemapUrls.length}`);
 }
 
 main().catch((err) => {
