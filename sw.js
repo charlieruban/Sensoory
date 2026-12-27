@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sensoory-v5';
+const CACHE_NAME = 'sensoory-v6';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -7,7 +7,12 @@ const PRECACHE_URLS = [
   '/app.css',
   '/app.js',
   '/mobile-adaptive.css',
-  '/sensory-engine.js'
+  '/sensory-engine.js',
+  '/data/experiences.json',
+  '/data/lists.json',
+  '/data/countries.json',
+  '/data/blog-posts.json',
+  '/data/art-themes.json'
 ];
 
 self.addEventListener('install', (event) => {
