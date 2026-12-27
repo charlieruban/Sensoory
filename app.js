@@ -8049,6 +8049,42 @@
             `;
           })()}
 
+          <!-- How Sensoory Works (Concise editorial overview) -->
+          <section class="bg-white border border-[#EAE8E1] rounded-3xl p-6 sm:p-8 shadow-editorial space-y-5">
+            <div class="max-w-2xl space-y-1.5">
+              <h2 class="font-display font-bold text-2xl text-[#222222]">How Sensoory works</h2>
+              <p class="text-sm text-[#666666] leading-relaxed">
+                Sensoory is a calm journal for noticing real human moments, rating what they actually felt like out of five, and keeping a private record of your everyday moods.
+              </p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-4 rounded-2xl bg-[#FAF9F5] border border-[#EAE8E1] space-y-1.5">
+                <h3 class="font-display font-bold text-sm text-[#222222]">What Sensoory is</h3>
+                <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">
+                  Movies have Letterboxd. Feelings have Sensoory. Instead of tracking only major milestones, you can remember quiet comforts, sensory details, and memorable travel moments in one place.
+                </p>
+              </div>
+              <div class="p-4 rounded-2xl bg-[#FAF9F5] border border-[#EAE8E1] space-y-1.5">
+                <h3 class="font-display font-bold text-sm text-[#222222]">Rate experiences out of five</h3>
+                <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">
+                  Score any moment in half-star steps from 0.5 to 5, mark it Tried or Want to Try, and add a short field note. Start with <a href="/lists/25-experiences-everyone-should-try/" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: 'list-editorial-25-try' })" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">25 Experiences Everyone Should Try</a> or browse <a href="/experiences/" onclick="window.Sensoory.handleLink(event, 'experiences')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">all ${state.experiences.filter(isPublicExperience).length} experiences</a>.
+                </p>
+              </div>
+              <div class="p-4 rounded-2xl bg-[#FAF9F5] border border-[#EAE8E1] space-y-1.5">
+                <h3 class="font-display font-bold text-sm text-[#222222]">Mood calendar and personal memories</h3>
+                <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">
+                  Record how each day felt in your <a href="/calendar/" onclick="window.Sensoory.handleLink(event, 'calendar')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">Mood Calendar</a> with no streaks and no pressure. Your mood check-ins stay private while your memories help you see what brings you calm.
+                </p>
+              </div>
+              <div class="p-4 rounded-2xl bg-[#FAF9F5] border border-[#EAE8E1] space-y-1.5">
+                <h3 class="font-display font-bold text-sm text-[#222222]">Discover by feeling, category or country</h3>
+                <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">
+                  Explore themed <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">curated lists</a>, read calm essays in <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">Stories</a>, or browse everyday country guides like <a href="/countries/japan/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: 'japan' })" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">Japan</a>, <a href="/countries/india/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: 'india' })" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">India</a>, <a href="/countries/france/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: 'france' })" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">France</a> and <a href="/countries/uk/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: 'uk' })" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">the UK</a>.
+                </p>
+              </div>
+            </div>
+          </section>
+
           <!-- Recent Community Reviews (100% real) -->
           <section>
             <div class="flex items-end justify-between mb-5">
@@ -8196,8 +8232,8 @@
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h1 class="font-display font-extrabold text-3xl text-[#222222]">All Life Experiences</h1>
-              <p class="text-sm text-[#858585] mt-1">
-                Showing ${pluralize(list.length, 'canonical experience')} across human sensations, routines, and adventures.
+              <p class="text-sm text-[#666666] mt-1 max-w-2xl">
+                Showing ${pluralize(list.length, 'canonical experience')}. Filter by feeling, category, cost, or setting, or browse everyday moments, <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">curated lists</a>, <a href="/discover/" onclick="window.Sensoory.handleLink(event, 'discover')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">country guides</a>, and <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="font-semibold text-[#222222] underline hover:text-[#6A5308]">Stories</a>.
               </p>
             </div>
             <div class="flex items-center gap-2.5">
@@ -8336,6 +8372,70 @@
               </div>
             ` : ''}
           `}
+
+          <!-- Explore Priority Lists, Country Guides & Stories -->
+          ${(() => {
+            const hubListIds = ['list-editorial-25-try', 'list-editorial-small-pleasures', 'list-editorial-instant-calm', 'list-curated-06', 'list-curated-13'];
+            const hubLists = hubListIds.map((id) => state.lists.find((l) => l.id === id && isValidPublicList(l))).filter(Boolean);
+            const hubCountries = COUNTRY_PAGES.slice(0, 6);
+            const hubStorySlugs = [
+              'why-does-a-cold-pillow-feel-so-good',
+              'why-do-childhood-smells-bring-back-memories-so-strongly',
+              'quiet-things-to-do-when-you-feel-lonely-at-home',
+              'things-to-feel-in-japan-not-just-things-to-do'
+            ];
+            const hubStories = hubStorySlugs
+              .map((sl) => (state.blogPosts || SEED_BLOG_POSTS).find((p) => p.slug === sl && p.status === 'published'))
+              .filter(Boolean);
+            return `
+              <section class="bg-white border border-[#EAE8E1] rounded-3xl p-6 sm:p-8 shadow-editorial space-y-6">
+                <div class="max-w-2xl space-y-1.5">
+                  <h2 class="font-display font-bold text-xl sm:text-2xl text-[#222222]">Browse by feeling, collection or country</h2>
+                  <p class="text-sm text-[#666666] leading-relaxed">
+                    Use the filters above to narrow the catalogue by mood, budget, solo or social setting, and everyday routines, or jump straight into a curated list, country guide, or essay below.
+                  </p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <h3 class="font-display font-bold text-sm text-[#222222]">Priority lists</h3>
+                      <a href="/lists/" onclick="window.Sensoory.handleLink(event, 'lists')" class="text-xs font-semibold text-[#6A5308] hover:underline">All lists →</a>
+                    </div>
+                    <ul class="space-y-1.5 text-xs sm:text-sm">
+                      ${hubLists.map((lst) => {
+                        const slug = lst.slug || slugify(lst.title) || lst.id;
+                        return `<li><a href="/lists/${encodeURIComponent(slug)}/" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="text-[#444444] hover:text-[#222222] hover:underline">${escapeHtml(lst.title)}</a></li>`;
+                      }).join('')}
+                    </ul>
+                  </div>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <h3 class="font-display font-bold text-sm text-[#222222]">Country guides</h3>
+                      <a href="/discover/" onclick="window.Sensoory.handleLink(event, 'discover')" class="text-xs font-semibold text-[#6A5308] hover:underline">All ${COUNTRY_PAGES.length} countries →</a>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                      ${hubCountries.map((cp) => `
+                        <a href="/countries/${encodeURIComponent(cp.slug)}/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: '${escapeHtml(cp.slug)}' })" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222] transition">
+                          <span>${cp.flag}</span><span>${escapeHtml(cp.name)}</span>
+                        </a>
+                      `).join('')}
+                    </div>
+                  </div>
+                  <div class="space-y-2.5">
+                    <div class="flex items-center justify-between">
+                      <h3 class="font-display font-bold text-sm text-[#222222]">Stories to read</h3>
+                      <a href="/blog/" onclick="window.Sensoory.handleLink(event, 'blog')" class="text-xs font-semibold text-[#6A5308] hover:underline">All stories →</a>
+                    </div>
+                    <ul class="space-y-1.5 text-xs sm:text-sm">
+                      ${hubStories.map((post) => `
+                        <li><a href="/blog/${encodeURIComponent(post.slug)}/" onclick="window.Sensoory.handleLink(event, 'blog-detail', { blogSlug: '${escapeHtml(post.slug)}' })" class="text-[#444444] hover:text-[#222222] hover:underline">${escapeHtml(post.title)}</a></li>
+                      `).join('')}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+            `;
+          })()}
         </div>
       `;
     }
@@ -8408,9 +8508,13 @@
         })
         .filter(Boolean);
 
-      // Similar experiences (shared categories + mood overlap)
-      const similar = state.experiences
-        .filter((e) => e.id !== exp.id && isPublicExperience(e))
+      // Similar experiences (editorial curated matches first, then category + mood overlap)
+      const editorialRelated = (exp.editorial?.relatedExperienceIds || [])
+        .map((id) => state.experiences.find((e) => e.id === id && e.id !== exp.id && isPublicExperience(e)))
+        .filter(Boolean);
+      const editorialRelatedSet = new Set(editorialRelated.map((e) => e.id));
+      const fallbackSimilar = state.experiences
+        .filter((e) => e.id !== exp.id && !editorialRelatedSet.has(e.id) && isPublicExperience(e))
         .map((e) => {
           const eMeta = getExperienceMeta(e);
           const catScore = (e.categories || []).filter((c) => (exp.categories || []).includes(c)).length * 3;
@@ -8420,12 +8524,29 @@
         })
         .filter((x) => x.score > 0)
         .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id))
-        .slice(0, 3)
         .map((x) => x.e);
+      const similar = [...editorialRelated, ...fallbackSimilar].slice(0, editorialRelated.length > 0 ? Math.min(6, editorialRelated.length) : 3);
 
-      const inLists = state.lists
-        .filter((l) => isValidPublicList(l) && (l.experienceIds || []).map(resolveCanonicalExpId).includes(exp.id))
-        .slice(0, 5);
+      const listSeen = new Set();
+      const inLists = [];
+      for (const l of state.lists) {
+        if (isValidPublicList(l) && (l.experienceIds || []).map(resolveCanonicalExpId).includes(exp.id)) {
+          listSeen.add(l.id);
+          inLists.push(l);
+        }
+      }
+      for (const relListId of (exp.editorial?.relatedListIds || [])) {
+        if (listSeen.has(relListId)) continue;
+        const found = state.lists.find((l) => l.id === relListId && isValidPublicList(l));
+        if (found) {
+          listSeen.add(found.id);
+          inLists.push(found);
+        }
+      }
+      const visibleLists = inLists.slice(0, 5);
+
+      const relatedStories = (state.blogPosts || SEED_BLOG_POSTS)
+        .filter((p) => p && p.slug && p.status === 'published' && Array.isArray(p.relatedExperiences) && p.relatedExperiences.includes(exp.id));
 
       const halfSteps = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0];
       const signedIn = isSignedInMember();
@@ -8666,6 +8787,24 @@
             </div>
           </div>
 
+          <!-- Editorial Guide (when available for this experience) -->
+          ${exp.editorial && Array.isArray(exp.editorial.sections) && exp.editorial.sections.length > 0 ? `
+            <section class="bg-white border border-[#EAE8E1] rounded-3xl p-6 sm:p-8 shadow-editorial space-y-6">
+              <div class="space-y-2 max-w-3xl">
+                <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">Experience Guide</p>
+                ${exp.editorial.lead ? `<p class="text-sm sm:text-base text-[#333333] leading-relaxed font-medium">${escapeHtml(exp.editorial.lead)}</p>` : ''}
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                ${exp.editorial.sections.map((sec) => `
+                  <div class="p-4 sm:p-5 rounded-2xl bg-[#FAF9F5] border border-[#EAE8E1] space-y-2.5">
+                    <h2 class="font-display font-bold text-base sm:text-lg text-[#222222]">${escapeHtml(sec.heading)}</h2>
+                    ${(sec.paragraphs || []).map((para) => `<p class="text-xs sm:text-sm text-[#555555] leading-relaxed">${escapeHtml(para)}</p>`).join('')}
+                  </div>
+                `).join('')}
+              </div>
+            </section>
+          ` : ''}
+
           <!-- Friends Who Tried This (P1.5) -->
           ${signedIn && friendsActivity.length > 0 ? `
             <section class="bg-white border border-[#EAE8E1] rounded-2xl p-5 shadow-editorial">
@@ -8684,7 +8823,7 @@
             </section>
           ` : ''}
 
-          <!-- Reviews + Sidebar (Similar Experiences & In These Lists) -->
+          <!-- Reviews + Sidebar (Similar Experiences, In These Lists & Related Stories) -->
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-8">
             <div class="lg:col-span-8 space-y-5">
               <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#EAE8E1]">
@@ -8709,11 +8848,11 @@
             </div>
 
             <aside class="lg:col-span-4 space-y-6">
-              ${inLists.length > 0 ? `
+              ${visibleLists.length > 0 ? `
                 <div class="bg-white border border-[#EAE8E1] rounded-2xl p-5 space-y-3 shadow-editorial">
-                  <h3 class="font-display font-bold text-base text-[#222222]">In These Lists (${inLists.length})</h3>
+                  <h3 class="font-display font-bold text-base text-[#222222]">In These Lists (${visibleLists.length})</h3>
                   <div class="space-y-2">
-                    ${inLists.map((lst) => {
+                    ${visibleLists.map((lst) => {
                       const listHref = `/lists/${encodeURIComponent(lst.slug || slugify(lst.title) || lst.id)}/`;
                       return `
                       <a href="${listHref}" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${lst.id}' })" class="block w-full text-left p-2.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] transition">
@@ -8722,6 +8861,20 @@
                       </a>
                       `;
                     }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${relatedStories.length > 0 ? `
+                <div class="bg-white border border-[#EAE8E1] rounded-2xl p-5 space-y-3 shadow-editorial">
+                  <h3 class="font-display font-bold text-base text-[#222222]">Related Stories</h3>
+                  <div class="space-y-2">
+                    ${relatedStories.map((post) => `
+                      <a href="/blog/${encodeURIComponent(post.slug)}/" onclick="window.Sensoory.handleLink(event, 'blog-detail', { blogSlug: '${escapeHtml(post.slug)}' })" class="block w-full text-left p-2.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] transition">
+                        <p class="text-xs font-bold text-[#222222] leading-snug">${escapeHtml(post.title)}</p>
+                        <p class="text-[11px] text-[#858585] mt-0.5">${escapeHtml(post.pillar || 'Story')}</p>
+                      </a>
+                    `).join('')}
                   </div>
                 </div>
               ` : ''}
@@ -9049,6 +9202,11 @@
             <div>
               <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-[#222222]">${escapeHtml(lst.title)}</h1>
               <p class="text-sm text-[#858585] mt-2">${escapeHtml(lst.description || '')}</p>
+              ${lst.editorial && Array.isArray(lst.editorial.introParagraphs) && lst.editorial.introParagraphs.length > 0 ? `
+                <div class="mt-4 pt-4 border-t border-[#EAE8E1] space-y-2.5">
+                  ${lst.editorial.introParagraphs.map((para) => `<p class="text-xs sm:text-sm text-[#555555] leading-relaxed">${escapeHtml(para)}</p>`).join('')}
+                </div>
+              ` : ''}
             </div>
 
             <!-- Progress bar (P1.6) -->
@@ -9102,20 +9260,25 @@
             ` : items.map((exp, idx) => {
               const stats = getExperienceStats(exp);
               const rec = getUserExpRecord(exp.id);
+              const expHref = `/experience/${encodeURIComponent(exp.slug || slugify(exp.title) || exp.id)}/`;
+              const editorialNote = lst.editorial?.itemNotes?.[exp.id] || '';
               return `
                 <div class="bg-white border border-[#EAE8E1] rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 shadow-sm">
-                  <div class="flex items-center gap-3.5 min-w-0">
+                  <div class="flex items-start sm:items-center gap-3.5 min-w-0">
                     ${lst.ranked ? `
                       <span class="w-8 h-8 rounded-xl bg-[#FDF7DF] border border-[#F6D978] font-display font-extrabold text-sm text-[#222222] flex items-center justify-center shrink-0">
                         ${idx + 1}
                       </span>
                     ` : ''}
-                    <div onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="cursor-pointer w-16 h-12 rounded-xl overflow-hidden border border-[#EAE8E1] shrink-0">
+                    <a href="${expHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="block w-16 h-12 rounded-xl overflow-hidden border border-[#EAE8E1] shrink-0" aria-label="${escapeHtml(exp.title)}">
                       ${renderExperienceCover(exp, 'h-12')}
-                    </div>
-                    <div onclick="window.Sensoory.navigate('experience-detail', { experienceId: '${exp.id}' })" class="cursor-pointer min-w-0">
-                      <h3 class="font-display font-bold text-sm sm:text-base text-[#222222] hover:underline truncate">${escapeHtml(exp.title)}</h3>
-                      <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                    </a>
+                    <div class="min-w-0">
+                      <h3 class="font-display font-bold text-sm sm:text-base text-[#222222]">
+                        <a href="${expHref}" onclick="window.Sensoory.handleLink(event, 'experience-detail', { experienceId: '${exp.id}' })" class="hover:underline">${escapeHtml(exp.title)}</a>
+                      </h3>
+                      ${editorialNote ? `<p class="text-xs text-[#666666] leading-relaxed mt-0.5">${escapeHtml(editorialNote)}</p>` : ''}
+                      <div class="flex flex-wrap items-center gap-2 mt-1">
                         ${stats.totalRatings > 0
                           ? `${renderStarsDisplay(stats.average, 12, 'li-' + exp.id)}
                              <span class="text-xs font-bold text-[#222222]">${stats.average.toFixed(1)}</span>`
@@ -9145,6 +9308,61 @@
               `;
             }).join('')}
           </div>
+
+          <!-- Related Lists, Stories & Country Guides (when editorial context exists) -->
+          ${(() => {
+            if (!lst.editorial) return '';
+            const relLists = (lst.editorial.relatedListIds || [])
+              .map((id) => state.lists.find((l) => l.id === id && isValidPublicList(l)))
+              .filter(Boolean);
+            const relStories = (lst.editorial.relatedStorySlugs || [])
+              .map((sl) => (state.blogPosts || SEED_BLOG_POSTS).find((p) => p.slug === sl && p.status === 'published'))
+              .filter(Boolean);
+            const relCountries = (lst.editorial.relatedCountrySlugs || [])
+              .map((sl) => COUNTRY_PAGES.find((c) => c.slug === sl))
+              .filter(Boolean);
+            if (!relLists.length && !relStories.length && !relCountries.length) return '';
+            return `
+              <section class="bg-white border border-[#EAE8E1] rounded-3xl p-6 shadow-editorial space-y-5">
+                <h2 class="font-display font-bold text-lg sm:text-xl text-[#222222]">Keep exploring</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                  ${relLists.length ? `
+                    <div class="space-y-2">
+                      <h3 class="font-display font-bold text-xs uppercase tracking-wider text-[#858585]">Related lists</h3>
+                      <ul class="space-y-1.5 text-xs sm:text-sm">
+                        ${relLists.map((rl) => {
+                          const slug = rl.slug || slugify(rl.title) || rl.id;
+                          return `<li><a href="/lists/${encodeURIComponent(slug)}/" onclick="window.Sensoory.handleLink(event, 'list-detail', { listId: '${rl.id}' })" class="text-[#444444] hover:text-[#222222] hover:underline">${escapeHtml(rl.title)}</a></li>`;
+                        }).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+                  ${relStories.length ? `
+                    <div class="space-y-2">
+                      <h3 class="font-display font-bold text-xs uppercase tracking-wider text-[#858585]">Related stories</h3>
+                      <ul class="space-y-1.5 text-xs sm:text-sm">
+                        ${relStories.map((post) => `
+                          <li><a href="/blog/${encodeURIComponent(post.slug)}/" onclick="window.Sensoory.handleLink(event, 'blog-detail', { blogSlug: '${escapeHtml(post.slug)}' })" class="text-[#444444] hover:text-[#222222] hover:underline">${escapeHtml(post.title)}</a></li>
+                        `).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+                  ${relCountries.length ? `
+                    <div class="space-y-2">
+                      <h3 class="font-display font-bold text-xs uppercase tracking-wider text-[#858585]">Country guides</h3>
+                      <div class="flex flex-wrap gap-2">
+                        ${relCountries.map((cp) => `
+                          <a href="/countries/${encodeURIComponent(cp.slug)}/" onclick="window.Sensoory.handleLink(event, 'country-detail', { countrySlug: '${escapeHtml(cp.slug)}' })" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222] transition">
+                            <span>${cp.flag}</span><span>${escapeHtml(cp.name)}</span>
+                          </a>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </section>
+            `;
+          })()}
 
           <!-- Comments (Guest-safe, P0.6) -->
           <div class="bg-white border border-[#EAE8E1] rounded-2xl p-5 space-y-3">
