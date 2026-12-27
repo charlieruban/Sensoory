@@ -30,6 +30,7 @@ jobs:
           done
           if [ -d "assets" ]; then cp -r assets www/; fi
           if [ -d "banners" ]; then cp -r banners www/; fi
+          if [ -d "data" ]; then cp -r data www/; fi
           echo "Bundled web files:"
           du -sh www/*
 
