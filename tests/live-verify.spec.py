@@ -145,7 +145,7 @@ def verify_live_browser():
         page.wait_for_selector('button[onclick*="setExperienceRating"]', timeout=20000)
         page.locator("button[onclick*='setExperienceRating']").last.click()
         page.wait_for_timeout(350)
-        rated_ok = page.evaluate("() => Object.keys(JSON.parse(localStorage.getItem('sensoory_guest_v1') || '{}')).length > 0")
+        rated_ok = page.evaluate("() => Object.keys(JSON.parse(localStorage.getItem('sensoory_guest_actions') || '{}')).length > 0")
         results["checks"]["guestRating"] = rated_ok
 
         page.evaluate("() => window.Sensoory.toggleTheme()")

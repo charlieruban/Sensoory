@@ -147,12 +147,13 @@ async function main() {
     }
   });
 
-  // 3. Minify app.js (keeps repo source readable while trimming deployed JS weight)
+  // 3. Bundle local src/ helpers & minify app.js (keeps repo source readable while trimming deployed JS weight)
   const appOut = path.join(outDir, 'app.js');
   await esbuild.build({
     entryPoints: [path.join(ROOT, 'app.js')],
     outfile: appOut,
-    bundle: false,
+    bundle: true,
+    external: ['/vendor/*'],
     format: 'esm',
     minify: true,
     target: ['es2020', 'chrome90'],

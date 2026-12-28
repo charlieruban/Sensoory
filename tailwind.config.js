@@ -3,6 +3,7 @@ module.exports = {
   content: [
     './index.html',
     './app.js',
+    './src/**/*.js',
     './sensory-engine.js',
     './icons.js',
     './generate-seo.mjs'
