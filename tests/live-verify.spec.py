@@ -132,7 +132,8 @@ def verify_live_browser():
             ("calendar", "/calendar/"),
             ("stories", "/blog/"),
         ]:
-            page.evaluate(f"() => window.Sensoory.navigate('{route_name === 'stories' ? 'blog' : route_name}')")
+            target_route = "blog" if route_name == "stories" else route_name
+            page.evaluate(f"() => window.Sensoory.navigate('{target_route}')")
             page.wait_for_timeout(400)
             h1_text = page.locator("main h1").first.inner_text() if page.locator("main h1").count() else ""
             results["checks"][f"route_{route_name}"] = {"path": page.evaluate("() => location.pathname"), "h1": h1_text[:80]}
