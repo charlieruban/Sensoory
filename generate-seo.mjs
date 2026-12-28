@@ -247,6 +247,7 @@ async function main() {
   const assetHashes = {
     appCss: hashFile('app.css'),
     appJs: hashFile('app.js'),
+    iconsJs: hashFile('icons.js'),
     mobileCss: hashFile('mobile-adaptive.css'),
     sensoryJs: hashFile('sensory-engine.js'),
     dataExperiences: hashFile('data/experiences.json'),
@@ -258,6 +259,7 @@ async function main() {
   const versionedUrls = {
     appCss: `/app.css?v=${assetHashes.appCss}`,
     appJs: `/app.js?v=${assetHashes.appJs}`,
+    iconsJs: `/icons.js?v=${assetHashes.iconsJs}`,
     mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
     sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`,
     dataExperiences: `/data/experiences.json?v=${assetHashes.dataExperiences}`,
@@ -270,6 +272,7 @@ async function main() {
     hashContent(rawTemplateHtml),
     assetHashes.appCss,
     assetHashes.appJs,
+    assetHashes.iconsJs,
     assetHashes.mobileCss,
     assetHashes.sensoryJs,
     assetHashes.dataExperiences,
@@ -283,6 +286,7 @@ async function main() {
   const templateHtml = rawTemplateHtml
     .replace('href="/app.css"', `href="${versionedUrls.appCss}"`)
     .replace('src="/app.js"', `src="${versionedUrls.appJs}"`)
+    .replace('src="/icons.js"', `src="${versionedUrls.iconsJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
     .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`)
     .replace('href="/data/experiences.json"', `href="${versionedUrls.dataExperiences}"`)
@@ -302,7 +306,7 @@ async function main() {
   ensureDir(DIST_DIR);
 
   // Copy static assets that exist in repo root (keeps CNAME, manifest, css, js, data/, icons, banners, assets intact)
-  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
+  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'tests', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
   for (const entry of fs.readdirSync('.')) {
     if (skipEntries.has(entry)) continue;
     const srcPath = path.resolve(entry);
@@ -317,6 +321,7 @@ async function main() {
     .replace("const CACHE_NAME = 'sensoory-v6';", `const CACHE_NAME = '${swCacheName}';`)
     .replace("'/app.css'", `'${versionedUrls.appCss}'`)
     .replace("'/app.js'", `'${versionedUrls.appJs}'`)
+    .replace("'/icons.js'", `'${versionedUrls.iconsJs}'`)
     .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
     .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`)
     .replace("'/data/experiences.json'", `'${versionedUrls.dataExperiences}'`)

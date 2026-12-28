@@ -1,33 +1,42 @@
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import {
-      getAuth,
-      setPersistence,
-      browserLocalPersistence,
-      signInAnonymously,
-      signInWithCustomToken,
-      onAuthStateChanged,
-      createUserWithEmailAndPassword,
-      signInWithEmailAndPassword,
-      sendPasswordResetEmail,
-      signOut,
-      updateProfile
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      addDoc,
-      updateDoc,
-      deleteDoc,
-      onSnapshot,
-      collection,
-      getDocs
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION, OFFLINE-SAFE LOADER & STRICT PATH HELPERS
+    // =========================================================================
+    const FIREBASE_SDK_VERSION = '11.6.1';
+    const FIREBASE_CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
+    const ACTIVE_UID_KEY = 'sensoory_active_uid';
+    const PENDING_WIPE_KEY = 'sensoory_pending_cache_wipe';
+    const MOOD_CALENDAR_OWNER_KEY = 'sensoory_mood_calendar_owner';
 
-    // =========================================================================
-    // 1. FIREBASE CONFIGURATION & STRICT PATH HELPERS
-    // =========================================================================
+    let initializeApp = null;
+    let deleteApp = null;
+    let getAuth = null;
+    let setPersistence = null;
+    let browserLocalPersistence = null;
+    let signInAnonymously = null;
+    let signInWithCustomToken = null;
+    let onAuthStateChanged = null;
+    let createUserWithEmailAndPassword = null;
+    let signInWithEmailAndPassword = null;
+    let sendPasswordResetEmail = null;
+    let signOut = null;
+    let updateProfile = null;
+    let initializeFirestore = null;
+    let memoryLocalCache = null;
+    let persistentLocalCache = null;
+    let getFirestore = null;
+    let terminate = null;
+    let clearIndexedDbPersistence = null;
+    let waitForPendingWrites = null;
+    let doc = null;
+    let getDoc = null;
+    let setDoc = null;
+    let addDoc = null;
+    let updateDoc = null;
+    let deleteDoc = null;
+    let onSnapshot = null;
+    let collection = null;
+    let getDocs = null;
+
     const firebaseConfig = {
       apiKey: "AIzaSyCX4su8QHA7qop5Kyrx93nfpldHCh5rEQ8",
       authDomain: "sensoory-95265.firebaseapp.com",
@@ -45,17 +54,163 @@
     let app = null;
     let auth = null;
     let db = null;
+    let firebaseSdkModulesLoaded = false;
     let firebaseReady = false;
+    let firebaseOfflineMode = false;
+    let firebasePersistenceEnabled = false;
+    let firebaseCacheMode = 'offline'; // 'memory' | 'persistent' | 'offline'
+    let firebaseForceMemoryFallback = false;
+    let firebaseLoadPromise = null;
+    let firebaseLifecycleConnected = false;
+    let firestoreWipeCount = 0;
+    let authStateUnsub = null;
+    let lastSignedInUid = null;
+    let authTransitionLock = false;
 
-    try {
-      if (firebaseConfig && firebaseConfig.apiKey) {
-        app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        firebaseReady = true;
+    function isNativeCapacitorRuntime() {
+      try {
+        return Boolean(
+          typeof window !== 'undefined' &&
+          window.Capacitor &&
+          typeof window.Capacitor.isNativePlatform === 'function' &&
+          window.Capacitor.isNativePlatform()
+        );
+      } catch (e) {
+        return false;
       }
-    } catch (err) {
-      console.error('Firebase initialization error:', err);
+    }
+
+    function createFirestoreDbForApp(firebaseApp, options = {}) {
+      const { forceMemory = false } = options;
+      // Public web uses memory-only cache so shared browsers never persist personal Firestore data to IndexedDB.
+      // Single-tab native Capacitor apps may use persistentLocalCache, wiped cleanly on sign-out or account switch.
+      const wantPersistent = isNativeCapacitorRuntime() && !forceMemory && !firebaseForceMemoryFallback;
+      if (wantPersistent && typeof initializeFirestore === 'function' && typeof persistentLocalCache === 'function') {
+        try {
+          const instance = initializeFirestore(firebaseApp, { localCache: persistentLocalCache() });
+          firebasePersistenceEnabled = true;
+          firebaseCacheMode = 'persistent';
+          return instance;
+        } catch (persistDbErr) {
+          console.warn('Firestore persistent cache unavailable, falling back to memory cache:', persistDbErr && persistDbErr.message ? persistDbErr.message : persistDbErr);
+        }
+      }
+      if (typeof initializeFirestore === 'function' && typeof memoryLocalCache === 'function') {
+        try {
+          const instance = initializeFirestore(firebaseApp, { localCache: memoryLocalCache() });
+          firebasePersistenceEnabled = false;
+          firebaseCacheMode = 'memory';
+          return instance;
+        } catch (memErr) {}
+      }
+      firebasePersistenceEnabled = false;
+      firebaseCacheMode = 'memory';
+      return getFirestore(firebaseApp);
+    }
+
+    async function wipeFirestorePersistenceIfPending(targetDb) {
+      let pendingWipe = false;
+      try { pendingWipe = localStorage.getItem(PENDING_WIPE_KEY) === '1'; } catch (e) {}
+      if (!pendingWipe || !targetDb) return true;
+      try {
+        if (typeof terminate === 'function') await terminate(targetDb);
+        if (typeof clearIndexedDbPersistence === 'function') await clearIndexedDbPersistence(targetDb);
+        try { localStorage.removeItem(PENDING_WIPE_KEY); } catch (e) {}
+        firestoreWipeCount += 1;
+        return true;
+      } catch (wipeErr) {
+        // Fail closed: keep memory-only cache if IndexedDB cannot be cleared safely
+        firebaseForceMemoryFallback = true;
+        console.warn('Firestore cache wipe deferred; using memory-only cache for safety:', wipeErr && wipeErr.message ? wipeErr.message : wipeErr);
+        return false;
+      }
+    }
+
+    async function loadFirebaseSdk() {
+      if (firebaseReady) return true;
+      if (firebaseLoadPromise) return firebaseLoadPromise;
+
+      firebaseLoadPromise = (async () => {
+        if (!firebaseConfig || !firebaseConfig.apiKey) return false;
+        try {
+          if (!firebaseSdkModulesLoaded) {
+            const [appMod, authMod, fsMod] = await Promise.all([
+              import(`${FIREBASE_CDN_BASE}/firebase-app.js`),
+              import(`${FIREBASE_CDN_BASE}/firebase-auth.js`),
+              import(`${FIREBASE_CDN_BASE}/firebase-firestore.js`)
+            ]);
+
+            initializeApp = appMod.initializeApp;
+            deleteApp = appMod.deleteApp || null;
+            getAuth = authMod.getAuth;
+            setPersistence = authMod.setPersistence;
+            browserLocalPersistence = authMod.browserLocalPersistence;
+            signInAnonymously = authMod.signInAnonymously;
+            signInWithCustomToken = authMod.signInWithCustomToken;
+            onAuthStateChanged = authMod.onAuthStateChanged;
+            createUserWithEmailAndPassword = authMod.createUserWithEmailAndPassword;
+            signInWithEmailAndPassword = authMod.signInWithEmailAndPassword;
+            sendPasswordResetEmail = authMod.sendPasswordResetEmail;
+            signOut = authMod.signOut;
+            updateProfile = authMod.updateProfile;
+
+            initializeFirestore = fsMod.initializeFirestore;
+            memoryLocalCache = fsMod.memoryLocalCache || null;
+            persistentLocalCache = fsMod.persistentLocalCache || null;
+            getFirestore = fsMod.getFirestore;
+            terminate = fsMod.terminate || null;
+            clearIndexedDbPersistence = fsMod.clearIndexedDbPersistence || null;
+            waitForPendingWrites = fsMod.waitForPendingWrites || null;
+            doc = fsMod.doc;
+            getDoc = fsMod.getDoc;
+            setDoc = fsMod.setDoc;
+            addDoc = fsMod.addDoc;
+            updateDoc = fsMod.updateDoc;
+            deleteDoc = fsMod.deleteDoc;
+            onSnapshot = fsMod.onSnapshot;
+            collection = fsMod.collection;
+            getDocs = fsMod.getDocs;
+            firebaseSdkModulesLoaded = true;
+          }
+
+          app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+
+          // If a previous sign-out crashed mid-wipe, clear persistent IndexedDB before opening active listeners
+          let hadPendingWipe = false;
+          try { hadPendingWipe = localStorage.getItem(PENDING_WIPE_KEY) === '1'; } catch (e) {}
+          if (hadPendingWipe && isNativeCapacitorRuntime()) {
+            const tempDb = createFirestoreDbForApp(app, { forceMemory: false });
+            const wiped = await wipeFirestorePersistenceIfPending(tempDb);
+            if (typeof deleteApp === 'function') {
+              try { await deleteApp(app); } catch (e) {}
+              app = initializeApp(firebaseConfig);
+              auth = getAuth(app);
+            }
+            db = createFirestoreDbForApp(app, { forceMemory: !wiped });
+          } else {
+            if (hadPendingWipe) {
+              try { localStorage.removeItem(PENDING_WIPE_KEY); } catch (e) {}
+            }
+            db = createFirestoreDbForApp(app);
+          }
+
+          firebaseReady = true;
+          firebaseOfflineMode = false;
+          return true;
+        } catch (err) {
+          firebaseReady = false;
+          firebaseOfflineMode = true;
+          firebasePersistenceEnabled = false;
+          firebaseCacheMode = 'offline';
+          console.warn('Sensoory running in offline mode (Firebase unavailable):', err && err.message ? err.message : err);
+          return false;
+        } finally {
+          firebaseLoadPromise = null;
+        }
+      })();
+
+      return firebaseLoadPromise;
     }
 
     const pubCol = (colName) => collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -312,7 +467,23 @@
       activityEvents: [],
 
       moodCalendar: (() => {
-        try { return JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}') || {}; } catch (e) { return {}; }
+        try {
+          const pendingWipe = localStorage.getItem(PENDING_WIPE_KEY) === '1';
+          const activeUid = localStorage.getItem(ACTIVE_UID_KEY) || '';
+          const calOwner = localStorage.getItem(MOOD_CALENDAR_OWNER_KEY) || '';
+          if (pendingWipe || (calOwner && calOwner !== '__guest__' && calOwner !== activeUid)) {
+            localStorage.removeItem('sensoory_mood_calendar');
+            localStorage.removeItem(MOOD_CALENDAR_OWNER_KEY);
+            if (pendingWipe) {
+              localStorage.removeItem('sensoory_guest_actions');
+              localStorage.removeItem('sensoory_custom_exp_draft');
+              localStorage.removeItem('sensoory_custom_rate');
+              localStorage.removeItem(ACTIVE_UID_KEY);
+            }
+            return {};
+          }
+          return JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}') || {};
+        } catch (e) { return {}; }
       })(),
       calendarYear: new Date().getFullYear(),
       calendarMonth: new Date().getMonth(),
@@ -2129,15 +2300,211 @@
 
     }
 
+    let onlineReconnectBound = false;
+
+    function detachAllFirestoreListeners() {
+      unsubscribers.forEach((u) => { try { u(); } catch (e) {} });
+      unsubscribers = [];
+      detachAdminListeners();
+      if (typeof state.moodCalendarUnsub === 'function') {
+        try { state.moodCalendarUnsub(); } catch (e) {}
+        state.moodCalendarUnsub = null;
+      }
+    }
+
+    function clearPersonalClientState(options = {}) {
+      const { preserveGuestActions = false } = options;
+      state.userProfile = null;
+      state.selectedProfileId = null;
+      state.pendingAuthAction = null;
+      state.moodCalendar = {};
+      state.diaryEntries = [];
+      state.reviews = [];
+      state.ratings = [];
+      state.userExperiences = {};
+      state.notifications = [];
+      state.reports = [];
+      state.auditLogs = [];
+      state.comments = [];
+      state.showdownVotes = [];
+      state.activityEvents = [];
+      state.usersMap = {};
+      state.usernamesMap = {};
+      state.experiences = dedupeAndCanonicalizeExperiences(SEED_EXPERIENCES, []);
+      state.lists = SEED_LISTS.map((l) => ({ ...l }));
+
+      try {
+        localStorage.removeItem('sensoory_mood_calendar');
+        localStorage.removeItem(MOOD_CALENDAR_OWNER_KEY);
+        localStorage.removeItem('sensoory_custom_exp_draft');
+        localStorage.removeItem('sensoory_custom_rate');
+        localStorage.removeItem(ACTIVE_UID_KEY);
+      } catch (e) {}
+
+      if (!preserveGuestActions) {
+        state.guestActions = {};
+        try { localStorage.removeItem('sensoory_guest_actions'); } catch (e) {}
+      }
+    }
+
+    async function flushPendingWritesBriefly(maxWaitMs = 1500) {
+      if (!firebaseReady || !db || typeof waitForPendingWrites !== 'function') return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      try {
+        await Promise.race([
+          waitForPendingWrites(db),
+          new Promise((resolve) => setTimeout(resolve, maxWaitMs))
+        ]);
+      } catch (e) {}
+    }
+
+    async function resetFirestoreOnSessionBoundary(options = {}) {
+      const { flushOnlinePending = false, signOutAuthFirst = false, signInGuestAfter = false } = options;
+      authTransitionLock = true;
+      try {
+        if (flushOnlinePending) {
+          await flushPendingWritesBriefly(1500);
+        }
+
+        // Crash-safe marker: if device shuts down mid-wipe, next boot finishes scrubbing before reading cache
+        try { localStorage.setItem(PENDING_WIPE_KEY, '1'); } catch (e) {}
+
+        if (typeof authStateUnsub === 'function') {
+          try { authStateUnsub(); } catch (e) {}
+          authStateUnsub = null;
+        }
+        detachAllFirestoreListeners();
+
+        const hadPersistentCache = firebasePersistenceEnabled;
+        let wipeSucceeded = true;
+
+        if (db) {
+          try {
+            if (typeof terminate === 'function') {
+              await terminate(db);
+            }
+            if (hadPersistentCache && typeof clearIndexedDbPersistence === 'function') {
+              await clearIndexedDbPersistence(db);
+              firestoreWipeCount += 1;
+            }
+          } catch (wipeErr) {
+            wipeSucceeded = false;
+            firebaseForceMemoryFallback = true;
+            console.warn('Firestore cache clear failed; falling back to memory-only cache:', wipeErr && wipeErr.message ? wipeErr.message : wipeErr);
+          }
+        }
+
+        if (signOutAuthFirst && auth && typeof signOut === 'function') {
+          try { await signOut(auth); } catch (e) {}
+        }
+
+        clearPersonalClientState();
+        lastSignedInUid = null;
+        state.user = null;
+
+        if (wipeSucceeded) {
+          try { localStorage.removeItem(PENDING_WIPE_KEY); } catch (e) {}
+        }
+
+        // Recreate a clean Firebase app + fresh Firestore instance so the session stays operational
+        if (firebaseReady && app) {
+          if (typeof deleteApp === 'function') {
+            try { await deleteApp(app); } catch (e) {}
+          }
+          app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = createFirestoreDbForApp(app, { forceMemory: !wipeSucceeded });
+          try {
+            await setPersistence(auth, browserLocalPersistence);
+          } catch (e) {}
+          bindAuthStateListener();
+          attachFirestoreListeners();
+          if (signInGuestAfter && (!auth.currentUser)) {
+            try { await signInAnonymously(auth); } catch (e) {}
+          }
+        }
+      } finally {
+        authTransitionLock = false;
+      }
+    }
+
+    function bindAuthStateListener(onFirstAuth = null) {
+      if (!firebaseReady || !auth || typeof onAuthStateChanged !== 'function') return;
+      if (typeof authStateUnsub === 'function') {
+        try { authStateUnsub(); } catch (e) {}
+        authStateUnsub = null;
+      }
+      let firstFired = false;
+      authStateUnsub = onAuthStateChanged(auth, async (user) => {
+        if (authTransitionLock) return;
+        const nextUid = (user && !user.isAnonymous) ? user.uid : null;
+        let storedUid = null;
+        try { storedUid = localStorage.getItem(ACTIVE_UID_KEY) || null; } catch (e) {}
+
+        // Detect transition out of a signed-in account OR switch to a different account
+        const prevUid = lastSignedInUid || storedUid;
+        if (prevUid && prevUid !== nextUid) {
+          clearPersonalClientState({ preserveGuestActions: !prevUid });
+          if (firebasePersistenceEnabled && db) {
+            await resetFirestoreOnSessionBoundary({
+              flushOnlinePending: false,
+              signOutAuthFirst: false,
+              signInGuestAfter: false
+            });
+          }
+        }
+
+        state.user = user;
+        state.authReady = true;
+        if (!firstFired) {
+          firstFired = true;
+          if (typeof onFirstAuth === 'function') onFirstAuth(user);
+        }
+
+        if (user && !user.isAnonymous) {
+          lastSignedInUid = user.uid;
+          try { localStorage.setItem(ACTIVE_UID_KEY, user.uid); } catch (e) {}
+          await ensureUserProfileDoc(user);
+          ensureAdminListeners();
+          await syncMoodCalendarOnAuth(user);
+          await restorePendingCustomDraftOnAuth(user);
+        } else {
+          lastSignedInUid = null;
+          state.userProfile = null;
+          detachAdminListeners();
+          if (typeof state.moodCalendarUnsub === 'function') {
+            try { state.moodCalendarUnsub(); } catch (e) {}
+            state.moodCalendarUnsub = null;
+          }
+          try { localStorage.removeItem(ACTIVE_UID_KEY); } catch (e) {}
+        }
+        render();
+      });
+    }
+
     async function initFirebaseLifecycle() {
       applyRouteFromLocation(false);
       hydrateLocalMedia();
       render();
+      await connectFirebaseSession();
+    }
 
-      if (!firebaseReady) {
+    async function connectFirebaseSession() {
+      if (firebaseLifecycleConnected) return;
+      const loaded = await loadFirebaseSdk();
+      if (!loaded || !firebaseReady) {
         state.authReady = true;
+        if (!onlineReconnectBound && typeof window !== 'undefined') {
+          onlineReconnectBound = true;
+          window.addEventListener('online', () => {
+            if (!firebaseLifecycleConnected) {
+              connectFirebaseSession();
+            }
+          });
+        }
         return;
       }
+      firebaseLifecycleConnected = true;
 
       try {
         await setPersistence(auth, browserLocalPersistence);
@@ -2151,35 +2518,7 @@
       const firstAuthResolved = new Promise((resolve) => {
         resolveInitialAuth = resolve;
       });
-      let firstAuthFired = false;
-
-      onAuthStateChanged(auth, async (user) => {
-        state.user = user;
-        state.authReady = true;
-        if (!firstAuthFired) {
-          firstAuthFired = true;
-          resolveInitialAuth(user);
-        }
-        if (user) {
-          if (!user.isAnonymous) {
-            await ensureUserProfileDoc(user);
-            ensureAdminListeners();
-            syncMoodCalendarOnAuth(user);
-            restorePendingCustomDraftOnAuth(user);
-          } else {
-            state.userProfile = null;
-            detachAdminListeners();
-            if (typeof state.moodCalendarUnsub === 'function') {
-              try { state.moodCalendarUnsub(); } catch (e) {}
-              state.moodCalendarUnsub = null;
-            }
-          }
-        } else {
-          state.userProfile = null;
-          detachAdminListeners();
-        }
-        render();
-      });
+      bindAuthStateListener((u) => resolveInitialAuth(u));
 
       try {
         if (typeof auth.authStateReady === 'function') {
@@ -3090,9 +3429,14 @@
                 return;
               }
               if (submitBtn) submitBtn.textContent = 'Creating account...';
+              if (lastSignedInUid) {
+                await resetFirestoreOnSessionBoundary({ flushOnlinePending: true, signOutAuthFirst: true, signInGuestAfter: false });
+              }
               const cred = await createUserWithEmailAndPassword(auth, email, password);
               await updateProfile(cred.user, { displayName: check.clean });
               state.user = cred.user;
+              lastSignedInUid = cred.user.uid;
+              try { localStorage.setItem(ACTIVE_UID_KEY, cred.user.uid); } catch (e) {}
               await ensureUserProfileDoc(cred.user, check.clean);
               const migrated = await migrateGuestActionsToAccount();
               closeModal();
@@ -3119,8 +3463,13 @@
                 errBox.classList.remove('hidden');
                 return;
               }
+              if (lastSignedInUid) {
+                await resetFirestoreOnSessionBoundary({ flushOnlinePending: true, signOutAuthFirst: true, signInGuestAfter: false });
+              }
               const cred = await signInWithEmailAndPassword(auth, resolved.email, password);
               state.user = cred.user;
+              lastSignedInUid = cred.user.uid;
+              try { localStorage.setItem(ACTIVE_UID_KEY, cred.user.uid); } catch (e) {}
               await ensureUserProfileDoc(cred.user);
               const migrated = await migrateGuestActionsToAccount();
               closeModal();
@@ -6444,6 +6793,11 @@
 
     function getMoodCalendarData() {
       try {
+        const expectedOwner = isSignedInMember() ? state.user.uid : '__guest__';
+        const storedOwner = localStorage.getItem(MOOD_CALENDAR_OWNER_KEY) || '';
+        if (storedOwner && storedOwner !== expectedOwner) {
+          return state.moodCalendar || {};
+        }
         const local = JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}') || {};
         return { ...local, ...(state.moodCalendar || {}) };
       } catch (e) {
@@ -6453,7 +6807,11 @@
 
     function persistMoodCalendarData(cal) {
       state.moodCalendar = cal;
-      try { localStorage.setItem('sensoory_mood_calendar', JSON.stringify(cal)); } catch (e) {}
+      const ownerTag = isSignedInMember() && state.user ? state.user.uid : '__guest__';
+      try {
+        localStorage.setItem('sensoory_mood_calendar', JSON.stringify(cal));
+        localStorage.setItem(MOOD_CALENDAR_OWNER_KEY, ownerTag);
+      } catch (e) {}
       if (isSignedInMember() && firebaseReady && db && state.user) {
         setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'moodCalendars', state.user.uid), {
           entries: cal,
@@ -6469,12 +6827,21 @@
         try { state.moodCalendarUnsub(); } catch (e) {}
         state.moodCalendarUnsub = null;
       }
-      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'moodCalendars', user.uid);
+      const targetUid = user.uid;
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'moodCalendars', targetUid);
       try {
         const snap = await getDoc(ref);
+        if (!isSignedInMember() || state.user.uid !== targetUid) return;
         const remote = (snap.exists() && snap.data()?.entries) ? snap.data().entries : {};
         let local = {};
-        try { local = JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}') || {}; } catch (e) {}
+        let storedOwner = '';
+        try {
+          storedOwner = localStorage.getItem(MOOD_CALENDAR_OWNER_KEY) || '';
+          // Only merge local entries created during a guest session or already owned by this exact user
+          if (!storedOwner || storedOwner === '__guest__' || storedOwner === targetUid) {
+            local = JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}') || {};
+          }
+        } catch (e) {}
         const merged = { ...remote };
         let needsWrite = false;
         Object.keys(local).forEach((k) => {
@@ -6484,17 +6851,24 @@
           }
         });
         state.moodCalendar = merged;
-        try { localStorage.setItem('sensoory_mood_calendar', JSON.stringify(merged)); } catch (e) {}
+        try {
+          localStorage.setItem('sensoory_mood_calendar', JSON.stringify(merged));
+          localStorage.setItem(MOOD_CALENDAR_OWNER_KEY, targetUid);
+        } catch (e) {}
         if (needsWrite) {
-          await setDoc(ref, { entries: merged, ownerId: user.uid, updatedAt: Date.now() }, { merge: true });
+          await setDoc(ref, { entries: merged, ownerId: targetUid, updatedAt: Date.now() }, { merge: true });
         }
       } catch (e) {}
 
       state.moodCalendarUnsub = onSnapshot(ref, (snap) => {
+        if (!isSignedInMember() || state.user.uid !== targetUid) return;
         if (snap.exists() && snap.data()?.entries) {
           const remote = snap.data().entries;
           state.moodCalendar = { ...state.moodCalendar, ...remote };
-          try { localStorage.setItem('sensoory_mood_calendar', JSON.stringify(state.moodCalendar)); } catch (e) {}
+          try {
+            localStorage.setItem('sensoory_mood_calendar', JSON.stringify(state.moodCalendar));
+            localStorage.setItem(MOOD_CALENDAR_OWNER_KEY, targetUid);
+          } catch (e) {}
           if (state.route === 'calendar' || state.route === 'home') render();
         }
       }, () => {});
@@ -6502,10 +6876,11 @@
 
     function getLinkedExperiencesForDate(dateKey) {
       const uid = isSignedInMember() ? state.user.uid : null;
+      if (!uid) return [];
       const items = [];
       const seen = new Set();
       (state.diaryEntries || []).forEach((d) => {
-        if (uid && d.userId !== uid) return;
+        if (d.userId !== uid) return;
         const dk = d.dateExperienced || (d.createdAt ? getLocalDateKey(new Date(d.createdAt)) : '');
         if (dk === dateKey) {
           const exp = state.experiences.find((e) => e.id === d.experienceId);
@@ -6517,7 +6892,7 @@
         }
       });
       (state.reviews || []).forEach((r) => {
-        if (uid && r.userId !== uid) return;
+        if (r.userId !== uid) return;
         const dk = r.dateExperienced || (r.createdAt ? getLocalDateKey(new Date(r.createdAt)) : '');
         if (dk === dateKey) {
           const exp = state.experiences.find((e) => e.id === r.experienceId);
@@ -11483,6 +11858,19 @@
           supported: isSpeechSynthesisSupported()
         };
       },
+      getRuntimeDiagnostics() {
+        return {
+          firebaseReady,
+          firebaseOfflineMode,
+          firebasePersistenceEnabled,
+          firebaseCacheMode,
+          firestoreWipeCount,
+          activeSessionUid: lastSignedInUid,
+          nativeCapacitor: isNativeCapacitorRuntime(),
+          seedDataLoaded,
+          localIcons: Boolean(window.lucide && window.lucide.__sensooryLocal)
+        };
+      },
       openHowItWorks() {
         const target = document.getElementById('how-it-works');
         if (window.innerWidth >= 640 && target) {
@@ -12224,11 +12612,21 @@
       },
 
       async signOutUser() {
-        if (!firebaseReady) return;
-        detachAdminListeners();
-        await signOut(auth);
-        try { await signInAnonymously(auth); } catch (e) {}
-        state.userProfile = null;
+        closeModal();
+        if (firebaseReady) {
+          await resetFirestoreOnSessionBoundary({
+            flushOnlinePending: true,
+            signOutAuthFirst: true,
+            signInGuestAfter: true
+          });
+        } else {
+          if (isNativeCapacitorRuntime()) {
+            try { localStorage.setItem(PENDING_WIPE_KEY, '1'); } catch (e) {}
+          }
+          clearPersonalClientState();
+          lastSignedInUid = null;
+          state.user = null;
+        }
         navigate('home');
         showToast('Signed out');
       }

@@ -6,6 +6,7 @@ const PRECACHE_URLS = [
   '/icon-512.png',
   '/app.css',
   '/app.js',
+  '/icons.js',
   '/mobile-adaptive.css',
   '/sensory-engine.js',
   '/data/experiences.json',
