@@ -257,6 +257,7 @@ async function main() {
     appJs: buildManifest.assets.appJs.hash,
     iconsJs: hashFile('icons.js'),
     mobileCss: hashFile('mobile-adaptive.css'),
+    androidShellCss: hashFile('android-shell.css'),
     sensoryJs: hashFile('sensory-engine.js'),
     firebaseBundle: buildManifest.assets.firebaseBundle.hash,
     fontInter400: buildManifest.fonts['inter-latin-400-normal.woff2'].hash,
@@ -276,6 +277,7 @@ async function main() {
     appJs: `/app.js?v=${assetHashes.appJs}`,
     iconsJs: `/icons.js?v=${assetHashes.iconsJs}`,
     mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
+    androidShellCss: `/android-shell.css?v=${assetHashes.androidShellCss}`,
     sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`,
     firebaseBundle: `/vendor/firebase.bundle.js?v=${assetHashes.firebaseBundle}`,
     fontInter400: `/fonts/inter-latin-400-normal.woff2?v=${assetHashes.fontInter400}`,
@@ -301,6 +303,7 @@ async function main() {
     .replace('src="/app.js"', `src="${versionedUrls.appJs}"`)
     .replace('src="/icons.js"', `src="${versionedUrls.iconsJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
+    .replace('href="/android-shell.css"', `href="${versionedUrls.androidShellCss}"`)
     .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`)
     .replace('href="/vendor/firebase.bundle.js"', `href="${versionedUrls.firebaseBundle}"`)
     .replace('href="/fonts/inter-latin-400-normal.woff2"', `href="${versionedUrls.fontInter400}"`)
@@ -312,7 +315,7 @@ async function main() {
     .replace('href="/data/art-themes.json"', `href="${versionedUrls.dataArtThemes}"`);
 
   const htmlCheckedKeys = [
-    'fontsCss', 'tailwindCss', 'appCss', 'appJs', 'iconsJs', 'mobileCss', 'sensoryJs',
+    'fontsCss', 'tailwindCss', 'appCss', 'appJs', 'iconsJs', 'mobileCss', 'androidShellCss', 'sensoryJs',
     'firebaseBundle', 'fontInter400', 'fontJakarta700',
     'dataExperiences', 'dataLists', 'dataCountries', 'dataBlogPosts', 'dataArtThemes'
   ];
@@ -359,6 +362,7 @@ async function main() {
     .replace("'/app.js'", `'${versionedUrls.appJs}'`)
     .replace("'/icons.js'", `'${versionedUrls.iconsJs}'`)
     .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
+    .replace("'/android-shell.css'", `'${versionedUrls.androidShellCss}'`)
     .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`)
     .replace("'/vendor/firebase.bundle.js'", `'${versionedUrls.firebaseBundle}'`)
     .replace("'/fonts/inter-latin-400-normal.woff2'", `'${versionedUrls.fontInter400}'`)

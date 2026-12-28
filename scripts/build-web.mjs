@@ -203,6 +203,7 @@ async function main() {
       'app.css',
       'icons.js',
       'mobile-adaptive.css',
+      'android-shell.css',
       'sensory-engine.js',
       'manifest.json',
       'sw.js',
@@ -250,6 +251,7 @@ async function main() {
       .replace('href="/app.css"', `href="/app.css?v=${hashRoot('app.css')}"`)
       .replace('src="/icons.js"', `src="/icons.js?v=${hashRoot('icons.js')}"`)
       .replace('href="/mobile-adaptive.css"', `href="/mobile-adaptive.css?v=${hashRoot('mobile-adaptive.css')}"`)
+      .replace('href="/android-shell.css"', `href="/android-shell.css?v=${hashRoot('android-shell.css')}"`)
       .replace('src="/sensory-engine.js"', `src="/sensory-engine.js?v=${hashRoot('sensory-engine.js')}"`)
       .replace('href="/fonts/inter-latin-400-normal.woff2"', `href="${fontManifest['inter-latin-400-normal.woff2'].url}"`)
       .replace('href="/fonts/plus-jakarta-sans-latin-700-normal.woff2"', `href="${fontManifest['plus-jakarta-sans-latin-700-normal.woff2'].url}"`)
