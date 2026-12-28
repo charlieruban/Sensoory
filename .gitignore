@@ -2,6 +2,7 @@ node_modules/
 dist/
 www/
 .build-assets/
+.build-release/
 cap-android/
 cap-ios/
 cap-resources/

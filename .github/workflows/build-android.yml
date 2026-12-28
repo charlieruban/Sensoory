@@ -2,9 +2,20 @@ name: Build Sensoory Android App
 
 on:
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Optional semantic version override (defaults to package.json)'
+        required: false
+        default: ''
+      version_code:
+        description: 'Optional integer versionCode override (monotonic for Play Store)'
+        required: false
+        default: ''
   push:
     branches:
       - main
+    tags:
+      - 'android-v*'
     paths:
       - 'android/**'
       - 'capacitor.config.json'
@@ -16,6 +27,7 @@ on:
       - 'app.js'
       - 'app.css'
       - 'mobile-adaptive.css'
+      - 'android-shell.css'
       - 'icons.js'
       - 'sensory-engine.js'
       - 'data/**'
@@ -27,6 +39,8 @@ jobs:
     steps:
       - name: Checkout Sensoory repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -43,9 +57,13 @@ jobs:
       - name: Install pinned dependencies from package-lock.json
         run: npm ci
 
-      - name: Build offline-first Android www/ bundle
+      - name: Build offline-first Android www/ bundle & release changelog
+        env:
+          SENSOORY_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          SENSOORY_VERSION_CODE: ${{ github.event.inputs.version_code }}
         run: |
           npm run build:android-www
+          npm run release:changelog
           echo "Bundled Android www/ files:"
           du -sh www www/*
           du -sb www
@@ -53,25 +71,56 @@ jobs:
       - name: Sync web bundle into committed Capacitor 8 Android project
         run: npx cap sync android
 
-      - name: Run Android unit tests and compile Debug + Release APKs
+      - name: Prepare optional release signing keystore from GitHub Secrets
         env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sensoory-upload.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/sensoory-upload.jks" >> "$GITHUB_ENV"
+            echo "RELEASE_SIGNED=true" >> "$GITHUB_ENV"
+            echo "Release signing configured from GitHub Actions Secrets."
+          else
+            echo "RELEASE_SIGNED=false" >> "$GITHUB_ENV"
+            echo "Signing secrets not configured; producing installable Debug APK + unsigned Release APK and AAB."
+          fi
+
+      - name: Run Android JUnit tests and compile Debug APK, Release APK & Release AAB
+        env:
+          SENSOORY_VERSION_NAME: ${{ github.event.inputs.version_name }}
+          SENSOORY_VERSION_CODE: ${{ github.event.inputs.version_code }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           OTA_SIGNING_PUBLIC_KEY: ${{ secrets.OTA_SIGNING_PUBLIC_KEY }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease
           cp app/build/outputs/apk/debug/app-debug.apk ../Sensoory-Android-Debug.apk
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk ../Sensoory-Android-Release.apk
+            cp app/build/outputs/apk/release/app-release.apk ../Sensoory-Android-Release-Signed.apk
           elif [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
             cp app/build/outputs/apk/release/app-release-unsigned.apk ../Sensoory-Android-Release-Unsigned.apk
           fi
-          ls -lh ../Sensoory-Android-*.apk
+          if [ "$RELEASE_SIGNED" = "true" ]; then
+            cp app/build/outputs/bundle/release/app-release.aab ../Sensoory-Android-Release-Signed.aab
+          else
+            cp app/build/outputs/bundle/release/app-release.aab ../Sensoory-Android-Release-Unsigned.aab
+          fi
+          ls -lh ../Sensoory-Android-*
 
-      - name: Verify APK structure and offline assets
+      - name: Clean up temporary keystore if present
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sensoory-upload.jks"
+
+      - name: Verify APK, AAB, launcher icons, and offline assets
         run: |
           python3 - << 'PY'
-          import zipfile
+          import os, zipfile
           with zipfile.ZipFile('Sensoory-Android-Debug.apk') as z:
               names = set(z.namelist())
               required = [
@@ -79,6 +128,7 @@ jobs:
                   'assets/public/index.html',
                   'assets/public/app.js',
                   'assets/public/tailwind.min.css',
+                  'assets/public/android-shell.css',
                   'assets/public/fonts.css',
                   'assets/public/icons.js',
                   'assets/public/vendor/firebase.bundle.js',
@@ -88,17 +138,37 @@ jobs:
               assert not missing, f"Missing APK entries: {missing}"
               mp3s = [n for n in names if n.endswith('.mp3')]
               assert not mp3s, f"Unexpected bundled MP3 files in APK: {mp3s}"
-              print(f"APK verified: {len(names)} entries, 0 bundled MP3s, all offline assets present.")
+              print(f"Debug APK verified: {len(names)} entries, 0 MP3s.")
+
+          aab_candidates = [f for f in os.listdir('.') if f.endswith('.aab')]
+          assert aab_candidates, "No .aab file produced!"
+          with zipfile.ZipFile(aab_candidates[0]) as zb:
+              bnames = set(zb.namelist())
+              assert 'base/manifest/AndroidManifest.xml' in bnames, "AAB missing AndroidManifest.xml"
+              assert 'base/assets/public/index.html' in bnames, "AAB missing web bundle"
+              print(f"Release AAB verified: {aab_candidates[0]} ({os.path.getsize(aab_candidates[0])} bytes, {len(bnames)} entries).")
           PY
 
-      - name: Upload Sensoory Android Debug APK
+      - name: Upload Sensoory Android Debug APK (direct phone testing)
         uses: actions/upload-artifact@v4
         with:
           name: Sensoory-Android-APK
-          path: Sensoory-Android-Debug.apk
+          path: |
+            Sensoory-Android-Debug.apk
+            .build-release/CHANGELOG.md
+            .build-release/whats-new-en-US.txt
 
       - name: Upload Sensoory Android Release APK
         uses: actions/upload-artifact@v4
         with:
           name: Sensoory-Android-Release-APK
-          path: Sensoory-Android-Release*.apk
+          path: Sensoory-Android-Release-*.apk
+
+      - name: Upload Sensoory Android App Bundle (.aab)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sensoory-Android-Release-AAB
+          path: |
+            Sensoory-Android-Release-*.aab
+            .build-release/CHANGELOG.md
+            .build-release/whats-new-en-US.txt

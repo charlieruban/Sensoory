@@ -9,6 +9,7 @@
     "build:android-www": "node scripts/build-web.mjs --out=www --mobile=android",
     "build:ota": "node scripts/build-web.mjs --out=www --mobile=android && node scripts/build-ota.mjs",
     "build:ios-www": "node scripts/build-web.mjs --out=www --mobile=ios",
+    "release:changelog": "node scripts/generate-changelog.mjs",
     "cap:sync:android": "npx cap sync android"
   },
   "dependencies": {
