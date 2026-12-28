@@ -7,6 +7,7 @@
     "build:assets": "node scripts/build-web.mjs --out=.build-assets",
     "build:web": "node scripts/build-web.mjs --out=.build-assets && node generate-seo.mjs",
     "build:android-www": "node scripts/build-web.mjs --out=www --mobile=android",
+    "build:ota": "node scripts/build-web.mjs --out=www --mobile=android && node scripts/build-ota.mjs",
     "build:ios-www": "node scripts/build-web.mjs --out=www --mobile=ios",
     "cap:sync:android": "npx cap sync android"
   },

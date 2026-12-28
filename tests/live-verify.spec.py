@@ -47,6 +47,11 @@ def verify_sitemap_and_html():
     gtm_count = home_html.count("googletagmanager.com/gtm.js")
     noindex_count = len(re.findall(r"noindex", home_html, re.I))
 
+    ota_status, ota_raw = fetch_text(f"{BASE_URL}/ota/android/production/manifest.json")
+    assert ota_status == 200, f"OTA manifest status {ota_status}"
+    ota_manifest = json.loads(ota_raw)
+    assert ota_manifest.get("channel") == "production" and ota_manifest.get("bundleVersion") and ota_manifest.get("sha256")
+
     return {
         "sitemapCount": len(locs),
         "sitemapNonTrailing": len(non_trailing),
@@ -55,6 +60,8 @@ def verify_sitemap_and_html():
         "gtmCount": gtm_count,
         "noindexCount": noindex_count,
         "homeBytes": len(home_html.encode("utf-8")),
+        "otaBundleVersion": ota_manifest.get("bundleVersion"),
+        "otaSizeBytes": ota_manifest.get("sizeBytes"),
     }
 
 

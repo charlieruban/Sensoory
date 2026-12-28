@@ -17,7 +17,10 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(SensooryNativePlugin.class);
+        registerPlugin(SensooryOtaPlugin.class);
         super.onCreate(savedInstanceState);
+
+        SensooryOtaPlugin.applyBootBundle(this, getBridge());
 
         Window window = getWindow();
         WindowCompat.setDecorFitsSystemWindows(window, false);

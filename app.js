@@ -12,6 +12,13 @@
       getNativeAppInfo,
       initNativeShellLifecycle
     } from './src/native-bridge.js';
+    import {
+      getOtaChannel,
+      setOtaChannel,
+      getCachedOtaState,
+      checkForOtaUpdate,
+      initOtaLifecycle
+    } from './src/ota-updater.js';
 
     applyNativeDocumentClasses();
 
@@ -11050,12 +11057,16 @@
     }
 
     function renderNativeAppSettingsCard() {
+      const ota = getCachedOtaState();
+      const activeLabel = ota.bundleMeta?.bundleVersion || ota.activeVersion || 'builtin';
+      const channel = getOtaChannel();
       return `
           <section class="sensoory-native-only bg-white border border-[#EAE8E1] rounded-3xl p-5 space-y-4 shadow-editorial mt-6" aria-label="App settings">
             <div class="flex items-center justify-between gap-2">
               <h2 class="font-display font-bold text-base text-[#222222]">App Settings</h2>
-              <span class="text-[11px] text-[#858585] font-medium">Sensoory Android</span>
+              <span id="sensoory-ota-version-badge" class="text-[11px] text-[#858585] font-medium">Bundle: ${escapeHtml(activeLabel)}</span>
             </div>
+            ${ota.pendingVersion ? `<p id="sensoory-ota-pending-note" class="text-xs font-medium text-[#6A5308] bg-[#FDF7DF] border border-[#F6D978] rounded-xl px-3 py-2">Update ${escapeHtml(ota.pendingVersion)} ready and will apply on next launch.</p>` : ''}
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="window.Sensoory.toggleTheme()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
                 <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-3.5 h-3.5"></i>
@@ -11066,6 +11077,12 @@
               </button>
               <button type="button" onclick="window.Sensoory.toggleReducedTransparency()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
                 <span>Glass: ${document.documentElement.classList.contains('sensoory-reduce-transparency') ? 'Off' : 'On'}</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.checkForUpdates(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Check for Updates</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.toggleOtaChannel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Channel: ${escapeHtml(channel)}</span>
               </button>
               <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
                 <span>Device Storage</span>
@@ -12801,6 +12818,34 @@
         return { ...scrollMemory };
       },
 
+      getOtaState() {
+        return getCachedOtaState();
+      },
+
+      async checkForUpdates(force = true) {
+        const res = await checkForOtaUpdate({ force: Boolean(force) });
+        render();
+        if (res.status === 'staged') {
+          showToast(`Update ${res.bundleVersion || ''} downloaded. It will apply on next launch.`);
+        } else if (res.status === 'up_to_date') {
+          showToast('Sensoory is up to date');
+        } else if (res.status === 'incompatible') {
+          showToast('A newer Android app release is needed for this update');
+        } else if (res.status === 'offline') {
+          showToast('Connect to the internet to check for updates');
+        }
+        return res;
+      },
+
+      async toggleOtaChannel() {
+        const current = getOtaChannel();
+        const next = await setOtaChannel(current === 'internal' ? 'production' : 'internal');
+        triggerHaptic('selection');
+        render();
+        showToast(`Update channel set to ${next}`);
+        return next;
+      },
+
       async shareItem({ title = 'Sensoory', text = '', url = '' } = {}) {
         const cleanUrl = url || window.location.href || 'https://sensoory.com/';
         const res = await shareContent({ title, text, url: cleanUrl });
@@ -12914,6 +12959,11 @@
       bootInFlight = false;
       const existingBanner = document.getElementById('sensoory-data-retry-banner');
       if (existingBanner) existingBanner.remove();
+      initOtaLifecycle({
+        onStateChange: () => {
+          if (state.route === 'profile') render();
+        }
+      });
       await initFirebaseLifecycle();
       hideNativeSplash();
     }

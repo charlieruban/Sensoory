@@ -34,6 +34,11 @@ jobs:
       - name: Compile Tailwind CSS, bundle Firebase 11.6.1, self-host fonts & prerender SEO pages
         run: npm run build:web
 
+      - name: Package & publish Android OTA web bundle and manifests from exact same commit
+        env:
+          OTA_SIGNING_PRIVATE_KEY: ${{ secrets.OTA_SIGNING_PRIVATE_KEY }}
+        run: npm run build:ota
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

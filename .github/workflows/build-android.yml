@@ -54,6 +54,8 @@ jobs:
         run: npx cap sync android
 
       - name: Run Android unit tests and compile Debug + Release APKs
+        env:
+          OTA_SIGNING_PUBLIC_KEY: ${{ secrets.OTA_SIGNING_PUBLIC_KEY }}
         run: |
           cd android
           chmod +x gradlew
