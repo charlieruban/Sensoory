@@ -96,15 +96,16 @@ jobs:
             exit 1
           fi
 
-      - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug + Release APKs
+      - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug APK, Release APK & Release AAB
         run: |
           npm run build:android-www
+          npm run release:changelog
           WWW_BYTES=$(du -sb www | awk '{print $1}')
           echo "ANDROID_WWW_BYTES=$WWW_BYTES" >> "$GITHUB_ENV"
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease
           cp app/build/outputs/apk/debug/app-debug.apk ../Sensoory-Android-PR.apk
           APK_BYTES=$(stat -c%s ../Sensoory-Android-PR.apk)
           echo "ANDROID_APK_BYTES=$APK_BYTES" >> "$GITHUB_ENV"
@@ -115,9 +116,11 @@ jobs:
             REL_BYTES=$(stat -c%s app/build/outputs/apk/release/app-release.apk)
             echo "ANDROID_RELEASE_APK_BYTES=$REL_BYTES" >> "$GITHUB_ENV"
           fi
+          AAB_BYTES=$(stat -c%s app/build/outputs/bundle/release/app-release.aab)
+          echo "ANDROID_RELEASE_AAB_BYTES=$AAB_BYTES" >> "$GITHUB_ENV"
           cd ..
           python3 - << 'PY'
-          import zipfile
+          import os, zipfile
           with zipfile.ZipFile('Sensoory-Android-PR.apk') as z:
               names = set(z.namelist())
               for req in [
@@ -134,6 +137,21 @@ jobs:
                   assert req in names, f"Missing APK entry: {req}"
               assert not [n for n in names if n.endswith('.mp3')], "Unexpected MP3s in APK"
               print(f"Verified APK entries: {len(names)}")
+          with zipfile.ZipFile('android/app/build/outputs/bundle/release/app-release.aab') as zb:
+              bnames = set(zb.namelist())
+              assert 'base/manifest/AndroidManifest.xml' in bnames
+              assert 'base/assets/public/index.html' in bnames
+              print(f"Verified AAB entries: {len(bnames)}")
+          for res_req in [
+              'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+              'android/app/src/main/res/drawable/ic_launcher_monochrome.xml',
+              'android/app/src/main/res/drawable/ic_splash_mark.xml',
+              'android/app/src/main/res/values/colors.xml',
+              'android/app/src/main/res/values-night/colors.xml',
+              '.build-release/CHANGELOG.md',
+              '.build-release/whats-new-en-US.txt',
+          ]:
+              assert os.path.isfile(res_req), f"Missing release asset: {res_req}"
           PY
 
       - name: Upload CI verification screenshots and reports
@@ -147,6 +165,8 @@ jobs:
             ci-phase2a-report.json
             ci-phase2b-report.json
             ci-phase3-report.json
+            .build-release/CHANGELOG.md
+            .build-release/whats-new-en-US.txt
 
       - name: Upload Android PR APK
         uses: actions/upload-artifact@v4
@@ -169,6 +189,7 @@ jobs:
           www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
           apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
           rel_b = int(os.environ.get('ANDROID_RELEASE_APK_BYTES', '0'))
+          aab_b = int(os.environ.get('ANDROID_RELEASE_AAB_BYTES', '0'))
           sz = p1b['audit']['sizes']
           lines = [
               "### CI Verification Report (GitHub Actions `ubuntu-latest`)",
@@ -181,7 +202,7 @@ jobs:
               f"- **Phase 2A Native Shell Suite:** passed (assetLinks={p2a['assetLinks']['packageName']}, splashHidden={p2a['checks']['coldStart']['splashHidden']}, darkBarSync={p2a['checks']['darkBarSync']['isDark']}, shares={len(p2a['checks']['nativeShareStory'])}, haptics={len(p2a['checks']['hapticsAfterRating'])}, externalBrowser={len(p2a['checks']['externalBrowser'])}, backPriority=OK, offlineBanner=OK)",
               f"- **Phase 2B Glass & Fluid UX Suite:** passed (floatingNavBlur=OK, zeroCardBlur={p2b['checks']['glassMetrics390']['cardBlur']=='none'}, scrollRestoredY={p2b['checks']['scrollRestoration']['restoredScrollY']}, reducedTransparency={p2b['checks']['reducedTransparencyNavBlur']=='none'}, desktopNonRegression=OK, screenshots={len(p2b['screenshots'])})",
               f"- **Phase 3 OTA Suite:** passed (bundleVersion={p3['packaging']['bundleVersion']}, zipBytes={p3['packaging']['zipBytes']} ({p3['packaging']['zipBytes']/1048576:.2f} MiB), ecdsaValid={p3['packaging']['ecdsaRoundTrip']['validSig']}, tamperedRejected={p3['packaging']['ecdsaRoundTrip']['tamperedRejected']}, v1ToV2Propagation=OK, rateLimited=OK, channels=production+internal)",
-              f"- **Android Gradle Build:** `testDebugUnitTest` (incl. `SensooryOtaCoreTest`) + `assembleDebug` + `assembleRelease` PASSED",
+              f"- **Android Gradle Build:** `testDebugUnitTest` + `assembleDebug` + `assembleRelease` + `bundleRelease` (.aab) PASSED",
               "",
               "| Asset | Raw Bytes | Gzip Bytes |",
               "| :--- | ---: | ---: |",
@@ -197,6 +218,7 @@ jobs:
               f"| **Android `www/` total** | **{www_b}** ({www_b/1048576:.2f} MiB) | N/A |",
               f"| **Android Debug APK** | **{apk_b}** ({apk_b/1048576:.2f} MiB) | N/A |",
               f"| **Android Release APK (R8 shrunk)** | **{rel_b}** ({rel_b/1048576:.2f} MiB) | N/A |",
+              f"| **Android Release AAB (R8 shrunk)** | **{aab_b}** ({aab_b/1048576:.2f} MiB) | Play Store Bundle |",
           ]
           print("\n".join(lines))
           PY
