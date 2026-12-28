@@ -50,7 +50,8 @@ const PRIORITY_EXPERIENCE_SLUGS = new Set([
   'listening-to-rain-tap-on-a-car-roof',
   'drinking-ice-cold-water-at-3-am',
   'swimming-in-the-sea-at-night',
-  'cancelling-plans-you-secretly-didn-t-want-to-attend'
+  'cancelling-plans-you-secretly-didn-t-want-to-attend',
+  'white-water-rafting-through-class-iv-rapids'
 ]);
 
 function toValidLastmod(val) {
@@ -211,7 +212,7 @@ function injectSeo(templateHtml, { title, description, canonicalUrl, ogType = 'w
   return out;
 }
 
-function buildRatingSummaryText(expId, ratings, reviews) {
+function buildRatingStats(expId, ratings, reviews) {
   const map = new Map();
   for (const r of ratings) {
     if (r.experienceId === expId && Number(r.rating) >= 0.5 && Number(r.rating) <= 5.0) {
@@ -228,10 +229,15 @@ function buildRatingSummaryText(expId, ratings, reviews) {
     }
   }
   const total = map.size;
-  if (total === 0) return 'Not rated yet: be the first to log and review this experience on Sensoory.';
+  if (total === 0) return { total: 0, average: null, writtenCount };
   const sum = Array.from(map.values()).reduce((a, b) => a + b, 0);
-  const avg = (sum / total).toFixed(1);
-  return `Community rating: ${avg} / 5.0 from ${total} rating${total === 1 ? '' : 's'} and ${writtenCount} written review${writtenCount === 1 ? '' : 's'}.`;
+  return { total, average: Number((sum / total).toFixed(1)), writtenCount };
+}
+
+function buildRatingSummaryText(expId, ratings, reviews) {
+  const { total, average, writtenCount } = buildRatingStats(expId, ratings, reviews);
+  if (total === 0) return 'Not rated yet: be the first to log and review this experience on Sensoory.';
+  return `Community rating: ${average.toFixed(1)} / 5.0 from ${total} rating${total === 1 ? '' : 's'} and ${writtenCount} written review${writtenCount === 1 ? '' : 's'}.`;
 }
 
 async function main() {
@@ -431,194 +437,7 @@ async function main() {
     publicMembers.push(u);
   }
 
-  const sitemapUrls = [];
-
-  // 1. Homepage (/)
-  const homeLinks = publicExps.slice(0, 12).map((e) => `<li><a href="/experience/${esc(e._slug)}/">${esc(e.title)}</a></li>`).join('\n      ');
-  const homeListLinks = publicLists.slice(0, 8).map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a></li>`).join('\n      ');
-  const homeCountryLinks = countryPages.map((c) => `<li><a href="/countries/${esc(c.slug)}/">Feelings of ${esc(c.name)}</a></li>`).join('\n      ');
-  writeFile('index.html', injectSeo(templateHtml, {
-    title: 'Sensoory | Rate Human Feelings and Experiences',
-    description: 'Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next.',
-    canonicalUrl: dirUrl(''),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory | Rate Human Feelings and Experiences</h1>
-    <p>Track experiences you've tried, save the ones you want to feel, and tell your friends what's worth it.</p>
-    <nav><a href="/experiences/">Browse all ${publicExps.length} experiences</a> · <a href="/discover/">Discover</a> · <a href="/calendar/">Mood Calendar</a> · <a href="/lists/">Browse ${publicLists.length} curated lists</a> · <a href="/blog/">Stories</a> · <a href="/contact/">Contact</a></nav>
-    <section><h2>Popular Experiences</h2><ul>${homeLinks}</ul></section>
-    <section><h2>Curated Lists</h2><ul>${homeListLinks}</ul></section>
-    <section><h2>Feelings by Country</h2><ul>${homeCountryLinks}</ul></section>
-  </main>`
-  }));
-  sitemapUrls.push({ loc: dirUrl(''), priority: '1.0', changefreq: 'daily' });
-
-  // 2. Experiences index (/experiences/)
-  const allExpLinks = publicExps.map((e) => `<li><a href="/experience/${esc(e._slug)}/">${esc(e.title)}</a></li>`).join('\n      ');
-  writeFile('experiences/index.html', injectSeo(templateHtml, {
-    title: 'All Life Experiences: Sensoory',
-    description: `Explore ${publicExps.length} canonical human experiences across sensory moments, food, travel, nature, and everyday life.`,
-    canonicalUrl: dirUrl('experiences'),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <nav><a href="/">Home</a> / Experiences</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">All Life Experiences (${publicExps.length})</h1>
-    <p>Explore canonical human experiences across sensory moments, food, travel, nature, and everyday life.</p>
-    <ul>${allExpLinks}</ul>
-  </main>`
-  }));
-  sitemapUrls.push({ loc: dirUrl('experiences'), priority: '0.9', changefreq: 'daily' });
-
-  // 2b. Discover hub (/discover/)
-  writeFile('discover/index.html', injectSeo(templateHtml, {
-    title: 'Discover Feelings: Sensoory',
-    description: 'Explore human feelings by mood, season, country, curated lists, and community showdowns on Sensoory.',
-    canonicalUrl: dirUrl('discover'),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <nav><a href="/">Home</a> / Discover</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Discover Feelings</h1>
-    <p>Explore curated lists, countries, showdowns, and everyday moments.</p>
-    <section><h2>Countries</h2><ul>${homeCountryLinks}</ul></section>
-  </main>`
-  }));
-  sitemapUrls.push({ loc: dirUrl('discover'), priority: '0.8', changefreq: 'weekly' });
-
-  // 3. Lists index (/lists/)
-  const allListLinks = publicLists.map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a>: ${esc(l.description || '')}</li>`).join('\n      ');
-  writeFile('lists/index.html', injectSeo(templateHtml, {
-    title: 'Community Experience Lists: Sensoory',
-    description: `Browse ${publicLists.length} curated collections of life experiences on Sensoory.`,
-    canonicalUrl: dirUrl('lists'),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
-    <nav><a href="/">Home</a> / Lists</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Community Experience Lists (${publicLists.length})</h1>
-    <p>Curated collections of grounding, memorable, and unusual human experiences.</p>
-    <ul>${allListLinks}</ul>
-  </main>`
-  }));
-  sitemapUrls.push({ loc: dirUrl('lists'), priority: '0.9', changefreq: 'daily' });
-
-  // 3b. Country pages (/countries/<slug>/)
-  for (const cp of countryPages) {
-    const cSlug = cp.slug || slugify(cp.name);
-    if (!cSlug) continue;
-    const cExps = (cp.experienceIds || []).map((id) => expById.get(id)).filter(Boolean);
-    const cExpsHtml = cExps.map((e) => `<li><a href="/experience/${esc(e.slug || slugify(e.title))}/">${esc(e.title)}</a></li>`).join('\n      ');
-    writeFile(`countries/${cSlug}/index.html`, injectSeo(templateHtml, {
-      title: `Feelings of ${cp.name}: Sensoory`,
-      description: cp.intro || `Explore everyday sensory and travel feelings of ${cp.name} on Sensoory.`,
-      canonicalUrl: dirUrl(`countries/${cSlug}`),
-      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / <a href="/discover/">Discover</a> / ${esc(cp.name)}</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Feelings of ${esc(cp.name)}</h1>
-    <p>${esc(cp.intro || '')}</p>
-    <p>${esc(cp.seasonNote || '')}</p>
-    <section><h2>Experiences in ${esc(cp.name)}</h2><ul>${cExpsHtml}</ul></section>
-  </main>`
-    }));
-    sitemapUrls.push({ loc: dirUrl(`countries/${cSlug}`), priority: '0.8', changefreq: 'weekly' });
-  }
-
-  // 3c. Calendar (/calendar/) and Contact (/contact/)
-  writeFile('calendar/index.html', injectSeo(templateHtml, {
-    title: 'Mood Calendar: Sensoory',
-    description: 'Check in daily with how you feel in your private Sensoory mood calendar. No streaks, no pressure, synced privately across devices.',
-    canonicalUrl: dirUrl('calendar'),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / Calendar</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory Mood Calendar</h1>
-    <p>Keep a private daily check-in of how you feel, add optional notes, and revisit your month recap without streaks or pressure.</p>
-  </main>`
-  }));
-  sitemapUrls.push({ loc: dirUrl('calendar'), priority: '0.7', changefreq: 'monthly' });
-
-  writeFile('contact/index.html', injectSeo(templateHtml, {
-    title: 'Help & Contact: Sensoory',
-    description: 'Get help, share feedback, or contact the Sensoory team.',
-    canonicalUrl: dirUrl('contact'),
-    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / Contact</nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Help &amp; Contact</h1>
-    <p>Questions, feedback, or suggestions for Sensoory? Reach out anytime.</p>
-  </main>`
-  }));
-
-  // 4. Individual Experience pages (/experience/<slug>/)
-  // All public experience pages remain generated & live; only signature priority pages enter sitemap.xml
-  for (const e of publicExps) {
-    const ratingSummary = buildRatingSummaryText(e.id, liveRatings, liveReviews);
-    const cats = (e.categories || []).join(', ');
-    const related = publicExps.filter((x) => x.id !== e.id && (x.categories || []).some((c) => (e.categories || []).includes(c))).slice(0, 6);
-    const relatedHtml = related.map((x) => `<li><a href="/experience/${esc(x._slug)}/">${esc(x.title)}</a></li>`).join('\n      ');
-    writeFile(`experience/${e._slug}/index.html`, injectSeo(templateHtml, {
-      title: `${e.title}: Sensoory`,
-      description: e.description || `Read community ratings and reviews for "${e.title}" on Sensoory.`,
-      canonicalUrl: dirUrl(`experience/${e._slug}`),
-      ogType: 'article',
-      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / <a href="/experiences/">Experiences</a></nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(e.title)}</h1>
-    <p>${esc(e.description || '')}</p>
-    <p><strong>Categories:</strong> ${esc(cats)}</p>
-    <p>${esc(ratingSummary)}</p>
-    <section><h2>Related Experiences</h2><ul>${relatedHtml}</ul></section>
-  </main>`
-    }));
-    if (PRIORITY_EXPERIENCE_SLUGS.has(e._slug)) {
-      sitemapUrls.push({
-        loc: dirUrl(`experience/${e._slug}`),
-        priority: '0.8',
-        changefreq: 'weekly',
-        lastmod: toValidLastmod(e.updatedAt || e.createdAt)
-      });
-    }
-  }
-
-  // 5. Individual Public List pages (/lists/<slug>/)
-  // All public list pages remain generated & live; only priority curated lists enter sitemap.xml
-  for (const l of publicLists) {
-    const items = (l.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
-    const itemsHtml = items.map((x) => `<li><a href="/experience/${esc(x.slug || slugify(x.title))}/">${esc(x.title)}</a></li>`).join('\n      ');
-    writeFile(`lists/${l._slug}/index.html`, injectSeo(templateHtml, {
-      title: `${l.title}: List on Sensoory`,
-      description: l.description || `A curated list of ${items.length} experiences on Sensoory.`,
-      canonicalUrl: dirUrl(`lists/${l._slug}`),
-      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / <a href="/lists/">Lists</a></nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(l.title)}</h1>
-    <p>${esc(l.description || '')}</p>
-    <p>Curated by ${esc(l.username || 'Sensoory Editorial')} · ${items.length} experiences</p>
-    <ol>${itemsHtml}</ol>
-  </main>`
-    }));
-    if (PRIORITY_LIST_SLUGS.has(l._slug)) {
-      sitemapUrls.push({
-        loc: dirUrl(`lists/${l._slug}`),
-        priority: '0.8',
-        changefreq: 'weekly',
-        lastmod: toValidLastmod(l.updatedAt || l.createdAt)
-      });
-    }
-  }
-
-  // 6. Public Member Profile pages (/members/<username>/)
-  // Kept live and prerendered, omitted from priority sitemap.xml
-  for (const u of publicMembers) {
-    const uname = String(u.username).trim();
-    const display = u.displayName || uname;
-    const desc = u.bio || `${display} (@${uname}) on Sensoory: human experience journal.`;
-    writeFile(`members/${uname}/index.html`, injectSeo(templateHtml, {
-      title: `${display} (@${uname}): Sensoory`,
-      description: desc,
-      canonicalUrl: dirUrl(`members/${encodeURIComponent(uname)}`),
-      ogType: 'profile',
-      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
-    <nav><a href="/">Home</a> / <a href="/experiences/">Experiences</a></nav>
-    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(display)} (@${esc(uname)})</h1>
-    <p>${esc(desc)}</p>
-  </main>`
-    }));
-  }
-
-  // 6b. Blog & Stories (/blog/, /blog/<slug>/, /blog/rss.xml, /feed.xml, /llms.txt)
+  // Load & merge published Stories before generating pages so Homepage, Experiences hub, Lists, Countries & Experience pages can link to them naturally
   const seedBlogPosts = readJsonFile('data/blog-posts.json');
   if (!Array.isArray(seedBlogPosts) || !seedBlogPosts.length) {
     throw new Error('Failed to read data/blog-posts.json');
@@ -679,7 +498,6 @@ async function main() {
       });
     }
   }
-
   const blogBySlug = new Map();
   for (const p of seedBlogPosts) { if (p && p.slug) blogBySlug.set(p.slug, p); }
   for (const p of mdPosts) { if (p && p.slug) blogBySlug.set(p.slug, p); }
@@ -690,7 +508,425 @@ async function main() {
   }
   const publishedPosts = Array.from(blogBySlug.values())
     .filter((p) => p && p.slug && p.status === 'published');
+  const publicListById = new Map(publicLists.map((l) => [l.id, l]));
+  const publicExpById = new Map(publicExps.map((e) => [e.id, e]));
+  const countryBySlug = new Map(countryPages.map((c) => [c.slug, c]));
 
+  const sitemapUrls = [];
+
+  // 1. Homepage (/)
+  const homeLinks = publicExps.slice(0, 12).map((e) => `<li><a href="/experience/${esc(e._slug)}/">${esc(e.title)}</a></li>`).join('\n      ');
+  const homeListLinks = publicLists.slice(0, 8).map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a></li>`).join('\n      ');
+  const homeCountryLinks = countryPages.map((c) => `<li><a href="/countries/${esc(c.slug)}/">Feelings of ${esc(c.name)}</a></li>`).join('\n      ');
+  const homeStoryLinks = publishedPosts.slice(0, 4).map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a>: ${esc(p.description || '')}</li>`).join('\n      ');
+  writeFile('index.html', injectSeo(templateHtml, {
+    title: 'Sensoory | Rate Human Feelings and Experiences',
+    description: 'Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next.',
+    canonicalUrl: dirUrl(''),
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Sensoory',
+      url: dirUrl(''),
+      description: 'Movies have Letterboxd. Feelings have Sensoory. Rate small human moments out of five, keep your memories and discover what to feel next.'
+    },
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory | Rate Human Feelings and Experiences</h1>
+    <p>Movies have Letterboxd. Feelings have Sensoory. Appreciate life's little pleasures, rate real human moments out of five, keep private mood notes, and discover what to feel next.</p>
+    <nav><a href="/experiences/">Browse all ${publicExps.length} experiences</a> · <a href="/discover/">Discover</a> · <a href="/calendar/">Mood Calendar</a> · <a href="/lists/">Browse ${publicLists.length} curated lists</a> · <a href="/blog/">Stories</a> · <a href="/contact/">Contact</a></nav>
+    <section>
+      <h2>How Sensoory works</h2>
+      <p>Sensoory is a calm journal for noticing real human moments, rating what they actually felt like out of five, and keeping a private record of your everyday moods.</p>
+      <h3>What Sensoory is</h3>
+      <p>Instead of tracking only major milestones, Sensoory lets you remember quiet comforts, sensory details, and memorable travel moments in one place.</p>
+      <h3>Rate experiences out of five</h3>
+      <p>Score any moment in half-star steps from 0.5 to 5, mark it Tried or Want to Try, and add a short field note. Start with <a href="/lists/25-experiences-everyone-should-try/">25 Experiences Everyone Should Try</a> or browse <a href="/experiences/">all ${publicExps.length} experiences</a>.</p>
+      <h3>Mood calendar and personal memories</h3>
+      <p>Record how each day felt in your <a href="/calendar/">Mood Calendar</a> with no streaks and no pressure. Your mood check-ins stay private while your memories help you see what brings you calm.</p>
+      <h3>Discover by feeling, category or country</h3>
+      <p>Explore themed <a href="/lists/">curated lists</a>, read calm essays in <a href="/blog/">Stories</a>, or browse everyday country guides like <a href="/countries/japan/">Japan</a>, <a href="/countries/india/">India</a>, <a href="/countries/france/">France</a> and <a href="/countries/uk/">the UK</a>.</p>
+    </section>
+    <section><h2>Latest Stories</h2><ul>${homeStoryLinks}</ul><p><a href="/blog/">Read all stories</a></p></section>
+    <section><h2>Popular Experiences</h2><ul>${homeLinks}</ul></section>
+    <section><h2>Curated Lists</h2><ul>${homeListLinks}</ul></section>
+    <section><h2>Feelings by Country</h2><ul>${homeCountryLinks}</ul></section>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: dirUrl(''), priority: '1.0', changefreq: 'daily' });
+
+  // 2. Experiences index (/experiences/)
+  const hubPriorityListIds = ['list-editorial-25-try', 'list-editorial-small-pleasures', 'list-editorial-instant-calm', 'list-curated-06', 'list-curated-13'];
+  const hubPriorityListHtml = hubPriorityListIds
+    .map((id) => publicListById.get(id))
+    .filter(Boolean)
+    .map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a></li>`)
+    .join('\n      ');
+  const hubCountryHtml = countryPages.slice(0, 6)
+    .map((c) => `<li><a href="/countries/${esc(c.slug)}/">Feelings of ${esc(c.name)}</a></li>`)
+    .join('\n      ');
+  const hubStorySlugs = [
+    'why-does-a-cold-pillow-feel-so-good',
+    'why-do-childhood-smells-bring-back-memories-so-strongly',
+    'quiet-things-to-do-when-you-feel-lonely-at-home',
+    'things-to-feel-in-japan-not-just-things-to-do'
+  ];
+  const hubStoryHtml = hubStorySlugs
+    .map((sl) => blogBySlug.get(sl))
+    .filter((p) => p && p.status === 'published')
+    .map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></li>`)
+    .join('\n      ');
+  const allExpLinks = publicExps.map((e) => `<li><a href="/experience/${esc(e._slug)}/">${esc(e.title)}</a></li>`).join('\n      ');
+  writeFile('experiences/index.html', injectSeo(templateHtml, {
+    title: 'All Life Experiences: Sensoory',
+    description: `Explore ${publicExps.length} canonical human experiences across sensory moments, food, travel, nature, and everyday life. Filter by feeling, category, cost, or country.`,
+    canonicalUrl: dirUrl('experiences'),
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: 'All Life Experiences: Sensoory',
+          description: `Explore ${publicExps.length} canonical human experiences across sensory moments, food, travel, nature, and everyday life.`,
+          url: dirUrl('experiences'),
+          isPartOf: { '@type': 'WebSite', name: 'Sensoory', url: dirUrl('') }
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: dirUrl('') },
+            { '@type': 'ListItem', position: 2, name: 'Experiences', item: dirUrl('experiences') }
+          ]
+        }
+      ]
+    },
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
+    <nav><a href="/">Home</a> / Experiences</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">All Life Experiences (${publicExps.length})</h1>
+    <p>Explore ${publicExps.length} canonical human experiences across sensory moments, food, travel, nature, and everyday life. Filter by feeling, category, cost, or setting, or jump into curated lists, country guides, and calm essays in Stories.</p>
+    <section>
+      <h2>Browse by feeling, collection or country</h2>
+      <p>Use the Sensoory archive to narrow everyday moments by mood, budget, solo or group setting, and category, or start with a themed collection below.</p>
+      <h3>Priority Lists</h3>
+      <ul>${hubPriorityListHtml}</ul>
+      <p><a href="/lists/">Browse all ${publicLists.length} curated lists</a></p>
+      <h3>Country Guides</h3>
+      <ul>${hubCountryHtml}</ul>
+      <p><a href="/discover/">Explore all ${countryPages.length} countries</a></p>
+      <h3>Stories to Read</h3>
+      <ul>${hubStoryHtml}</ul>
+      <p><a href="/blog/">Read all stories</a></p>
+    </section>
+    <section>
+      <h2>Full Experience Archive</h2>
+      <ul>${allExpLinks}</ul>
+    </section>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: dirUrl('experiences'), priority: '0.9', changefreq: 'daily' });
+
+  // 2b. Discover hub (/discover/)
+  writeFile('discover/index.html', injectSeo(templateHtml, {
+    title: 'Discover Feelings: Sensoory',
+    description: 'Explore human feelings by mood, season, country, curated lists, and community showdowns on Sensoory.',
+    canonicalUrl: dirUrl('discover'),
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
+    <nav><a href="/">Home</a> / Discover</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Discover Feelings</h1>
+    <p>Explore curated lists, countries, showdowns, and everyday moments.</p>
+    <section><h2>Countries</h2><ul>${homeCountryLinks}</ul></section>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: dirUrl('discover'), priority: '0.8', changefreq: 'weekly' });
+
+  // 3. Lists index (/lists/)
+  const allListLinks = publicLists.map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a>: ${esc(l.description || '')}</li>`).join('\n      ');
+  writeFile('lists/index.html', injectSeo(templateHtml, {
+    title: 'Community Experience Lists: Sensoory',
+    description: `Browse ${publicLists.length} curated collections of life experiences on Sensoory.`,
+    canonicalUrl: dirUrl('lists'),
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-6">
+    <nav><a href="/">Home</a> / Lists</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Community Experience Lists (${publicLists.length})</h1>
+    <p>Curated collections of grounding, memorable, and unusual human experiences.</p>
+    <ul>${allListLinks}</ul>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: dirUrl('lists'), priority: '0.9', changefreq: 'daily' });
+
+  // 3b. Country pages (/countries/<slug>/)
+  for (const cp of countryPages) {
+    const cSlug = cp.slug || slugify(cp.name);
+    if (!cSlug) continue;
+    const cExps = (cp.experienceIds || []).map((id) => expById.get(id)).filter(Boolean);
+    const cExpsHtml = cExps.map((e) => `<li><a href="/experience/${esc(e.slug || slugify(e.title))}/">${esc(e.title)}</a></li>`).join('\n      ');
+    const cStories = publishedPosts.filter((p) => p.relatedCountry === cSlug);
+    const cStoriesHtml = cStories.length
+      ? `<section><h2>Related Stories</h2><ul>${cStories.map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></li>`).join('')}</ul></section>`
+      : '';
+    writeFile(`countries/${cSlug}/index.html`, injectSeo(templateHtml, {
+      title: `Feelings of ${cp.name}: Sensoory`,
+      description: cp.intro || `Explore everyday sensory and travel feelings of ${cp.name} on Sensoory.`,
+      canonicalUrl: dirUrl(`countries/${cSlug}`),
+      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / <a href="/discover/">Discover</a> / ${esc(cp.name)}</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Feelings of ${esc(cp.name)}</h1>
+    <p>${esc(cp.intro || '')}</p>
+    <p>${esc(cp.seasonNote || '')}</p>
+    <section><h2>Experiences in ${esc(cp.name)}</h2><ul>${cExpsHtml}</ul></section>
+    ${cStoriesHtml}
+  </main>`
+    }));
+    sitemapUrls.push({ loc: dirUrl(`countries/${cSlug}`), priority: '0.8', changefreq: 'weekly' });
+  }
+
+  // 3c. Calendar (/calendar/) and Contact (/contact/)
+  writeFile('calendar/index.html', injectSeo(templateHtml, {
+    title: 'Mood Calendar: Sensoory',
+    description: 'Check in daily with how you feel in your private Sensoory mood calendar. No streaks, no pressure, synced privately across devices.',
+    canonicalUrl: dirUrl('calendar'),
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / Calendar</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Sensoory Mood Calendar</h1>
+    <p>Keep a private daily check-in of how you feel, add optional notes, and revisit your month recap without streaks or pressure.</p>
+  </main>`
+  }));
+  sitemapUrls.push({ loc: dirUrl('calendar'), priority: '0.7', changefreq: 'monthly' });
+
+  writeFile('contact/index.html', injectSeo(templateHtml, {
+    title: 'Help & Contact: Sensoory',
+    description: 'Get help, share feedback, or contact the Sensoory team.',
+    canonicalUrl: dirUrl('contact'),
+    seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / Contact</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">Help &amp; Contact</h1>
+    <p>Questions, feedback, or suggestions for Sensoory? Reach out anytime.</p>
+  </main>`
+  }));
+
+  // 4. Individual Experience pages (/experience/<slug>/)
+  // All public experience pages remain generated & live; only signature priority pages enter sitemap.xml
+  for (const e of publicExps) {
+    const ratingStats = buildRatingStats(e.id, liveRatings, liveReviews);
+    const ratingSummary = buildRatingSummaryText(e.id, liveRatings, liveReviews);
+    const cats = (e.categories || []).join(', ');
+    const editorialRelExps = (e.editorial?.relatedExperienceIds || [])
+      .map((id) => publicExpById.get(id))
+      .filter((x) => x && x.id !== e.id);
+    const editorialRelSet = new Set(editorialRelExps.map((x) => x.id));
+    const fallbackRelExps = publicExps
+      .filter((x) => x.id !== e.id && !editorialRelSet.has(x.id) && (x.categories || []).some((c) => (e.categories || []).includes(c)));
+    const related = [...editorialRelExps, ...fallbackRelExps].slice(0, 6);
+    const relatedHtml = related.map((x) => `<li><a href="/experience/${esc(x._slug)}/">${esc(x.title)}</a></li>`).join('\n      ');
+
+    const expListSeen = new Set();
+    const expLists = [];
+    for (const l of publicLists) {
+      if ((l.experienceIds || []).includes(e.id)) {
+        expListSeen.add(l.id);
+        expLists.push(l);
+      }
+    }
+    for (const relListId of (e.editorial?.relatedListIds || [])) {
+      if (expListSeen.has(relListId)) continue;
+      const found = publicListById.get(relListId);
+      if (found) {
+        expListSeen.add(found.id);
+        expLists.push(found);
+      }
+    }
+    const expListsHtml = expLists.length
+      ? `<section><h2>In These Lists</h2><ul>${expLists.slice(0, 5).map((l) => `<li><a href="/lists/${esc(l._slug)}/">${esc(l.title)}</a></li>`).join('\n      ')}</ul></section>`
+      : '';
+
+    const expStories = publishedPosts.filter((p) => Array.isArray(p.relatedExperiences) && p.relatedExperiences.includes(e.id));
+    const expStoriesHtml = expStories.length
+      ? `<section><h2>Related Stories</h2><ul>${expStories.map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></li>`).join('\n      ')}</ul></section>`
+      : '';
+
+    const editorialHtml = e.editorial && Array.isArray(e.editorial.sections) && e.editorial.sections.length
+      ? `<section>
+      ${e.editorial.lead ? `<p>${esc(e.editorial.lead)}</p>` : ''}
+      ${e.editorial.sections.map((sec) => `
+        <h2>${esc(sec.heading)}</h2>
+        ${(sec.paragraphs || []).map((para) => `<p>${esc(para)}</p>`).join('\n        ')}
+      `).join('\n      ')}
+    </section>`
+      : '';
+
+    const expCanonical = dirUrl(`experience/${e._slug}`);
+    const expGraph = [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: dirUrl('') },
+          { '@type': 'ListItem', position: 2, name: 'Experiences', item: dirUrl('experiences') },
+          { '@type': 'ListItem', position: 3, name: e.title, item: expCanonical }
+        ]
+      }
+    ];
+    // Only emit AggregateRating when genuine ratings exist in Firestore (never invent ratings)
+    if (ratingStats.total > 0 && ratingStats.average !== null) {
+      expGraph.push({
+        '@type': 'Thing',
+        name: e.title,
+        description: e.editorial?.lead || e.description || '',
+        url: expCanonical,
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: ratingStats.average,
+          bestRating: 5,
+          worstRating: 0.5,
+          ratingCount: ratingStats.total
+        }
+      });
+    }
+
+    writeFile(`experience/${e._slug}/index.html`, injectSeo(templateHtml, {
+      title: `${e.title}: Sensoory`,
+      description: e.editorial?.lead || e.description || `Read community ratings and reviews for "${e.title}" on Sensoory.`,
+      canonicalUrl: expCanonical,
+      ogType: 'article',
+      jsonLd: { '@context': 'https://schema.org', '@graph': expGraph },
+      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / <a href="/experiences/">Experiences</a> / ${esc(e.title)}</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(e.title)}</h1>
+    <p>${esc(e.description || '')}</p>
+    <p><strong>Categories:</strong> ${esc(cats)}</p>
+    <p>${esc(ratingSummary)}</p>
+    ${editorialHtml}
+    ${expListsHtml}
+    ${expStoriesHtml}
+    <section><h2>Related Experiences</h2><ul>${relatedHtml}</ul></section>
+  </main>`
+    }));
+    if (PRIORITY_EXPERIENCE_SLUGS.has(e._slug)) {
+      sitemapUrls.push({
+        loc: expCanonical,
+        priority: '0.8',
+        changefreq: 'weekly',
+        lastmod: toValidLastmod(e.updatedAt || e.createdAt)
+      });
+    }
+  }
+
+  // 5. Individual Public List pages (/lists/<slug>/)
+  // All public list pages remain generated & live; only priority curated lists enter sitemap.xml
+  for (const l of publicLists) {
+    const items = (l.experienceIds || []).map((id) => expById.get(id)).filter((x) => x && !['merged', 'pending', 'removed', 'deleted'].includes(x.status));
+    const listCanonical = dirUrl(`lists/${l._slug}`);
+    const introHtml = l.editorial && Array.isArray(l.editorial.introParagraphs) && l.editorial.introParagraphs.length
+      ? l.editorial.introParagraphs.map((para) => `<p>${esc(para)}</p>`).join('\n    ')
+      : '';
+    const itemsHtml = items.map((x) => {
+      const slug = x.slug || slugify(x.title);
+      const note = l.editorial?.itemNotes?.[x.id] || '';
+      return note
+        ? `<li><a href="/experience/${esc(slug)}/">${esc(x.title)}</a>: ${esc(note)}</li>`
+        : `<li><a href="/experience/${esc(slug)}/">${esc(x.title)}</a></li>`;
+    }).join('\n      ');
+
+    const relListsHtml = (l.editorial?.relatedListIds || [])
+      .map((id) => publicListById.get(id))
+      .filter(Boolean)
+      .map((rl) => `<li><a href="/lists/${esc(rl._slug)}/">${esc(rl.title)}</a></li>`)
+      .join('\n      ');
+    const relStoriesHtml = (l.editorial?.relatedStorySlugs || [])
+      .map((sl) => blogBySlug.get(sl))
+      .filter((p) => p && p.status === 'published')
+      .map((p) => `<li><a href="/blog/${esc(p.slug)}/">${esc(p.title)}</a></li>`)
+      .join('\n      ');
+    const relCountriesHtml = (l.editorial?.relatedCountrySlugs || [])
+      .map((sl) => countryBySlug.get(sl))
+      .filter(Boolean)
+      .map((c) => `<li><a href="/countries/${esc(c.slug)}/">Feelings of ${esc(c.name)}</a></li>`)
+      .join('\n      ');
+    const listKeepExploringHtml = (relListsHtml || relStoriesHtml || relCountriesHtml)
+      ? `<section>
+      <h2>Keep Exploring</h2>
+      ${relListsHtml ? `<h3>Related Lists</h3><ul>${relListsHtml}</ul>` : ''}
+      ${relStoriesHtml ? `<h3>Related Stories</h3><ul>${relStoriesHtml}</ul>` : ''}
+      ${relCountriesHtml ? `<h3>Country Guides</h3><ul>${relCountriesHtml}</ul>` : ''}
+    </section>`
+      : '';
+
+    const listJsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: l.title,
+          description: l.description || `A curated list of ${items.length} experiences on Sensoory.`,
+          url: listCanonical,
+          isPartOf: { '@type': 'WebSite', name: 'Sensoory', url: dirUrl('') }
+        },
+        {
+          '@type': 'ItemList',
+          name: l.title,
+          numberOfItems: items.length,
+          itemListOrder: l.ranked ? 'https://schema.org/ItemListOrderAscending' : 'https://schema.org/ItemListUnordered',
+          itemListElement: items.map((x, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: x.title,
+            url: dirUrl(`experience/${x.slug || slugify(x.title)}`)
+          }))
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: dirUrl('') },
+            { '@type': 'ListItem', position: 2, name: 'Lists', item: dirUrl('lists') },
+            { '@type': 'ListItem', position: 3, name: l.title, item: listCanonical }
+          ]
+        }
+      ]
+    };
+
+    writeFile(`lists/${l._slug}/index.html`, injectSeo(templateHtml, {
+      title: `${l.title}: List on Sensoory`,
+      description: l.description || `A curated list of ${items.length} experiences on Sensoory.`,
+      canonicalUrl: listCanonical,
+      jsonLd: listJsonLd,
+      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / <a href="/lists/">Lists</a> / ${esc(l.title)}</nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(l.title)}</h1>
+    <p>${esc(l.description || '')}</p>
+    ${introHtml}
+    <p>Curated by ${esc(l.username || 'Sensoory Editorial')} · ${items.length} experiences</p>
+    <ol>${itemsHtml}</ol>
+    ${listKeepExploringHtml}
+  </main>`
+    }));
+    if (PRIORITY_LIST_SLUGS.has(l._slug)) {
+      sitemapUrls.push({
+        loc: listCanonical,
+        priority: '0.8',
+        changefreq: 'weekly',
+        lastmod: toValidLastmod(l.updatedAt || l.createdAt)
+      });
+    }
+  }
+
+  // 6. Public Member Profile pages (/members/<username>/)
+  // Kept live and prerendered, omitted from priority sitemap.xml
+  for (const u of publicMembers) {
+    const uname = String(u.username).trim();
+    const display = u.displayName || uname;
+    const desc = u.bio || `${display} (@${uname}) on Sensoory: human experience journal.`;
+    writeFile(`members/${uname}/index.html`, injectSeo(templateHtml, {
+      title: `${display} (@${uname}): Sensoory`,
+      description: desc,
+      canonicalUrl: dirUrl(`members/${encodeURIComponent(uname)}`),
+      ogType: 'profile',
+      seoBodyHtml: `<main class="max-w-4xl mx-auto px-4 py-12 space-y-4">
+    <nav><a href="/">Home</a> / <a href="/experiences/">Experiences</a></nav>
+    <h1 class="font-display font-extrabold text-3xl text-[#222222]">${esc(display)} (@${esc(uname)})</h1>
+    <p>${esc(desc)}</p>
+  </main>`
+    }));
+  }
+
+  // 6b. Blog & Stories (/blog/, /blog/<slug>/, /blog/rss.xml, /feed.xml, /llms.txt)
   const latestBlogLastmod = publishedPosts
     .map((p) => toValidLastmod(p.updatedAt || p.publishedAt))
     .filter(Boolean)
