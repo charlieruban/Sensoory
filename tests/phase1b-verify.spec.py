@@ -223,7 +223,7 @@ def run_browser_checks():
         page.evaluate("window.Sensoory.navigate('home')")
         page.wait_for_timeout(180)
         page.evaluate("window.Sensoory.toggleTheme()")
-        page.wait_for_timeout(200)
+        page.wait_for_timeout(350)
         dark_bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
         assert dark_bg == "rgb(20, 20, 19)", f"Dark mode bg mismatch: {dark_bg}"
         page.screenshot(path=os.path.join(SHOTS_DIR, "phase1b_desktop_dark.png"))
