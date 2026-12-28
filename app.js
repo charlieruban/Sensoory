@@ -2750,6 +2750,10 @@
         syncLocationHash(false);
       }
 
+      if (typeof storyAudio !== 'undefined' && storyAudio.status !== 'idle' && (state.route !== 'blog-detail' || state.selectedBlogSlug !== storyAudio.slug)) {
+        stopStoryAudio({ trackEvent: false, skipUiSync: true });
+      }
+
       if (shouldRender) render();
     }
 
@@ -2815,6 +2819,9 @@
       if (params.mood !== undefined) state.discoverMood = params.mood;
       if (params.search !== undefined) state.archiveSearch = params.search;
       state.searchFocused = false;
+      if (typeof storyAudio !== 'undefined' && storyAudio.status !== 'idle' && (state.route !== 'blog-detail' || state.selectedBlogSlug !== storyAudio.slug)) {
+        stopStoryAudio({ trackEvent: false, skipUiSync: true });
+      }
       syncLocationHash(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       render();
@@ -7111,6 +7118,697 @@
       `;
     }
 
+    // =========================================================================
+    // STORY AUDIO NARRATION PLAYER (Web Speech API speechSynthesis)
+    // =========================================================================
+    const STORY_AUDIO_SPEEDS = [0.9, 1, 1.1, 1.25];
+    const STORY_AUDIO_SPEED_KEY = 'sensoory_story_audio_speed';
+
+    function loadSavedStoryAudioSpeed() {
+      try {
+        const raw = parseFloat(localStorage.getItem(STORY_AUDIO_SPEED_KEY));
+        if (STORY_AUDIO_SPEEDS.includes(raw)) return raw;
+      } catch (e) {}
+      return 1;
+    }
+
+    const storyAudio = {
+      slug: null,
+      title: '',
+      chunks: [],
+      totalWords: 0,
+      currentIndex: 0,
+      status: 'idle', // 'idle' | 'playing' | 'paused' | 'completed'
+      speed: loadSavedStoryAudioSpeed(),
+      sessionId: 0,
+      preferredVoice: null,
+      voicesBound: false,
+      activeUtterance: null
+    };
+
+    function isSpeechSynthesisSupported() {
+      try {
+        return (
+          typeof window !== 'undefined' &&
+          'speechSynthesis' in window &&
+          Boolean(window.speechSynthesis) &&
+          typeof window.SpeechSynthesisUtterance === 'function'
+        );
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function scoreStoryVoice(voice) {
+      if (!voice) return -999;
+      const lang = String(voice.lang || '').toLowerCase().replace('_', '-');
+      const name = String(voice.name || '');
+      let score = 0;
+
+      if (lang === 'en-gb') score += 120;
+      else if (lang.startsWith('en-gb')) score += 110;
+      else if (lang === 'en-ie' || lang === 'en-au' || lang === 'en-nz') score += 75;
+      else if (lang.startsWith('en')) score += 60;
+      else return -500;
+
+      if (/natural|neural|enhanced|premium|google uk english|daniel|serena|martha|arthur|libby|sonia|ryan|oliver|kate/i.test(name)) {
+        score += 45;
+      } else if (/google us english|samantha|moira|tessa|karen|ava|allison/i.test(name)) {
+        score += 25;
+      }
+      if (/espeak|whisper|zarvox|trinoids|boing|albert|bad news|bells|bubbles|cellos|deranged|good news|hysterical|pipe organ|bahh|fred|junior|kathy|princess|ralph/i.test(name)) {
+        score -= 120;
+      }
+      if (voice.default) score += 5;
+      return score;
+    }
+
+    function refreshStoryAudioVoices() {
+      if (!isSpeechSynthesisSupported()) return null;
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return storyAudio.preferredVoice;
+        let best = null;
+        let bestScore = -999;
+        for (const v of voices) {
+          const s = scoreStoryVoice(v);
+          if (s > bestScore) {
+            bestScore = s;
+            best = v;
+          }
+        }
+        storyAudio.preferredVoice = bestScore > 0 ? best : (voices.find((v) => /^en/i.test(v.lang || '')) || voices[0] || null);
+      } catch (e) {}
+      return storyAudio.preferredVoice;
+    }
+
+    function bindStoryAudioVoices() {
+      if (!isSpeechSynthesisSupported()) return;
+      refreshStoryAudioVoices();
+      if (storyAudio.voicesBound) return;
+      storyAudio.voicesBound = true;
+      try {
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', refreshStoryAudioVoices);
+        } else {
+          window.speechSynthesis.onvoiceschanged = refreshStoryAudioVoices;
+        }
+      } catch (e) {}
+    }
+
+    function getNormalizedStoryContent(post) {
+      if (!post) return { title: '', directAnswer: '', sections: [], faq: [] };
+      const title = String(post.title || '').trim();
+      const directAnswer = String(post.directAnswer || '').trim();
+      const rawSections = (Array.isArray(post.sections) && post.sections.length > 0)
+        ? post.sections
+        : (post.body ? parseBodyToSections(post.body) : []);
+      const sections = rawSections
+        .map((s, idx) => ({
+          id: String((s && s.id) || slugify((s && s.heading) || '') || `section-${idx + 1}`),
+          heading: String((s && s.heading) || '').trim(),
+          paragraphs: Array.isArray(s && s.paragraphs)
+            ? s.paragraphs.map((p) => String(p || '').trim()).filter(Boolean)
+            : [],
+          bullets: Array.isArray(s && s.bullets)
+            ? s.bullets.map((b) => String(b || '').trim()).filter(Boolean)
+            : []
+        }))
+        .filter((s) => s.heading || s.paragraphs.length || s.bullets.length);
+
+      const rawFaq = (Array.isArray(post.faq) && post.faq.length > 0)
+        ? post.faq
+        : (post.faqText ? parseFaqText(post.faqText) : []);
+      const faq = rawFaq
+        .map((f) => ({
+          q: String((f && f.q) || '').trim(),
+          a: String((f && f.a) || '').trim()
+        }))
+        .filter((f) => f.q || f.a);
+
+      return { title, directAnswer, sections, faq };
+    }
+
+    function splitNarrationText(text, maxLen = 220) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return [];
+      if (clean.length <= maxLen) return [clean];
+
+      const sentences = clean.match(/[^.!?]+(?:[.!?]+["')\]]*|$)/g) || [clean];
+      const pieces = [];
+
+      const splitLongSegment = (seg) => {
+        const trimmed = seg.trim();
+        if (!trimmed) return;
+        if (trimmed.length <= maxLen) {
+          pieces.push(trimmed);
+          return;
+        }
+        const clauses = trimmed.split(/(?<=[,;:])\s+/);
+        let buf = '';
+        for (const clause of clauses) {
+          if (!buf) {
+            if (clause.length <= maxLen) {
+              buf = clause;
+            } else {
+              const words = clause.split(/\s+/);
+              let wBuf = '';
+              for (const w of words) {
+                if (wBuf && (wBuf.length + 1 + w.length) > maxLen) {
+                  pieces.push(wBuf);
+                  wBuf = w;
+                } else {
+                  wBuf = wBuf ? `${wBuf} ${w}` : w;
+                }
+              }
+              if (wBuf) buf = wBuf;
+            }
+          } else if ((buf.length + 1 + clause.length) <= maxLen) {
+            buf = `${buf} ${clause}`;
+          } else {
+            pieces.push(buf);
+            buf = '';
+            if (clause.length <= maxLen) {
+              buf = clause;
+            } else {
+              splitLongSegment(clause);
+            }
+          }
+        }
+        if (buf) pieces.push(buf);
+      };
+
+      for (const s of sentences) splitLongSegment(s);
+
+      const merged = [];
+      let current = '';
+      for (const piece of pieces) {
+        if (!current) {
+          current = piece;
+        } else if ((current.length + 1 + piece.length) <= maxLen) {
+          current = `${current} ${piece}`;
+        } else {
+          merged.push(current);
+          current = piece;
+        }
+      }
+      if (current) merged.push(current);
+      return merged;
+    }
+
+    function countNarrationWords(text) {
+      const cleaned = String(text || '').trim();
+      return cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0;
+    }
+
+    function buildStoryNarrationPlan(post) {
+      const content = getNormalizedStoryContent(post);
+      const chunks = [];
+      const pushChunks = (rawText, sectionLabel, targetId, kind, isBox = false) => {
+        const parts = splitNarrationText(rawText, 220);
+        for (const text of parts) {
+          chunks.push({
+            text,
+            sectionLabel,
+            targetId,
+            kind,
+            isBox,
+            wordCount: countNarrationWords(text)
+          });
+        }
+      };
+
+      if (content.title) {
+        pushChunks(content.title, 'Introduction', 'story-title', 'title', false);
+      }
+      if (content.directAnswer) {
+        pushChunks(content.directAnswer, 'Quick answer', 'quick-answer', 'quick-answer', true);
+      }
+      content.sections.forEach((sec, sIdx) => {
+        const label = sec.heading || `Section ${sIdx + 1}`;
+        if (sec.heading) {
+          pushChunks(sec.heading, label, `sec-${sIdx}-h`, 'heading', false);
+        }
+        sec.paragraphs.forEach((para, pIdx) => {
+          pushChunks(para, label, `sec-${sIdx}-p-${pIdx}`, 'paragraph', false);
+        });
+        sec.bullets.forEach((bullet, bIdx) => {
+          pushChunks(bullet, label, `sec-${sIdx}-b-${bIdx}`, 'bullet', false);
+        });
+      });
+      if (content.faq.length) {
+        content.faq.forEach((item, fIdx) => {
+          if (item.q) {
+            pushChunks(item.q, 'Frequently asked questions', `faq-${fIdx}`, 'faq-q', false);
+          }
+          if (item.a) {
+            pushChunks(item.a, 'Frequently asked questions', `faq-${fIdx}`, 'faq-a', false);
+          }
+        });
+      }
+
+      const totalWords = chunks.reduce((sum, c) => sum + c.wordCount, 0);
+      return { chunks, totalWords, content };
+    }
+
+    function estimateStoryListenMinutes(totalWords, speed = 1) {
+      const safeSpeed = Number(speed) > 0 ? Number(speed) : 1;
+      const effectiveWpm = 160 * safeSpeed;
+      return Math.max(1, Math.round((Number(totalWords) || 0) / effectiveWpm));
+    }
+
+    function trackStoryAudioEvent(eventName, slug, speed) {
+      try {
+        if (typeof window.gtag === 'function' && slug) {
+          window.gtag('event', eventName, {
+            story_slug: String(slug),
+            playback_speed: Number(speed)
+          });
+        }
+      } catch (e) {}
+    }
+
+    function findStoryPostBySlug(slug) {
+      const target = String(slug || state.selectedBlogSlug || '').toLowerCase();
+      if (!target) return null;
+      return (state.blogPosts || SEED_BLOG_POSTS).find(
+        (p) => (p.slug || '').toLowerCase() === target && (p.status === 'published' || isAdminUser())
+      ) || null;
+    }
+
+    function getStoryAudioIconSvg(kind, sizeClass = 'w-4 h-4') {
+      if (kind === 'pause') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`;
+      }
+      if (kind === 'restart') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>`;
+      }
+      if (kind === 'stop') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>`;
+      }
+      if (kind === 'headphones') {
+        return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"></path></svg>`;
+      }
+      return `<svg class="${sizeClass}" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+    }
+
+    function clearStoryAudioHighlights() {
+      document.querySelectorAll('.story-audio-reading, .story-audio-reading-box').forEach((el) => {
+        el.classList.remove('story-audio-reading', 'story-audio-reading-box');
+      });
+    }
+
+    function getStoryAudioDisplayMetrics(post) {
+      const slug = post ? post.slug : storyAudio.slug;
+      const isCurrent = Boolean(slug && storyAudio.slug === slug);
+      const status = isCurrent ? storyAudio.status : 'idle';
+      const chunks = isCurrent && storyAudio.chunks.length ? storyAudio.chunks : (post ? buildStoryNarrationPlan(post).chunks : []);
+      const totalWords = isCurrent && storyAudio.totalWords ? storyAudio.totalWords : (post ? buildStoryNarrationPlan(post).totalWords : 0);
+      const total = chunks.length;
+      const idx = isCurrent ? storyAudio.currentIndex : 0;
+      const percent = status === 'completed'
+        ? 100
+        : (total > 0 && (status === 'playing' || status === 'paused') ? Math.min(100, Math.round((idx / total) * 100)) : 0);
+      const activeChunk = (status === 'playing' || status === 'paused') && chunks[idx] ? chunks[idx] : null;
+      const sectionLabel = status === 'completed'
+        ? 'Finished listening'
+        : (activeChunk ? activeChunk.sectionLabel : 'Ready to listen');
+      const statusLabel = status === 'playing'
+        ? 'Playing'
+        : (status === 'paused' ? 'Paused' : (status === 'completed' ? 'Completed' : 'Ready'));
+      const listenMinutes = estimateStoryListenMinutes(totalWords, storyAudio.speed);
+
+      return { slug, status, total, idx, percent, activeChunk, sectionLabel, statusLabel, listenMinutes };
+    }
+
+    function syncStoryAudioUi() {
+      clearStoryAudioHighlights();
+
+      const post = state.route === 'blog-detail' ? findStoryPostBySlug(state.selectedBlogSlug) : null;
+      const stickyEl = document.getElementById('story-audio-sticky');
+      if (!post) {
+        if (stickyEl) stickyEl.classList.add('hidden');
+        return;
+      }
+
+      const m = getStoryAudioDisplayMetrics(post);
+      const isPlaying = m.status === 'playing';
+      const isPaused = m.status === 'paused';
+      const isActive = isPlaying || isPaused;
+
+      // Update inline player controls in place (preserves focus & scroll)
+      const timeEl = document.getElementById('story-audio-time');
+      if (timeEl) timeEl.textContent = `About ${m.listenMinutes} min listen`;
+
+      const toggleBtn = document.getElementById('story-audio-toggle');
+      if (toggleBtn) {
+        const label = isPlaying ? 'Pause' : (isPaused ? 'Resume' : 'Play');
+        toggleBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+        toggleBtn.setAttribute('aria-label', `${label} story audio`);
+        toggleBtn.innerHTML = `${getStoryAudioIconSvg(isPlaying ? 'pause' : 'play', 'w-4 h-4')}<span>${label}</span>`;
+      }
+
+      const stopBtn = document.getElementById('story-audio-stop');
+      if (stopBtn) {
+        const canStop = isActive || m.status === 'completed';
+        stopBtn.disabled = !canStop;
+        stopBtn.classList.toggle('opacity-50', !canStop);
+        stopBtn.classList.toggle('cursor-not-allowed', !canStop);
+      }
+
+      const sectionEl = document.getElementById('story-audio-section');
+      if (sectionEl) sectionEl.textContent = m.sectionLabel;
+
+      const percentEl = document.getElementById('story-audio-percent');
+      if (percentEl) percentEl.textContent = isActive || m.status === 'completed' ? `${m.percent}%` : m.statusLabel;
+
+      const progressBar = document.getElementById('story-audio-progressbar');
+      if (progressBar) {
+        progressBar.setAttribute('aria-valuenow', String(m.percent));
+        progressBar.setAttribute('aria-valuetext', `${m.percent}% complete, ${m.sectionLabel}`);
+      }
+
+      const progressFill = document.getElementById('story-audio-progress-fill');
+      if (progressFill) progressFill.style.width = `${m.percent}%`;
+
+      document.querySelectorAll('[data-story-speed]').forEach((btn) => {
+        const btnSpeed = Number(btn.getAttribute('data-story-speed'));
+        const selected = btnSpeed === storyAudio.speed;
+        btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+        btn.className = selected
+          ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-[#222222] text-[#FAF9F5] transition'
+          : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-[#555555] hover:text-[#222222] hover:bg-[#FAF9F5] transition';
+      });
+
+      // Highlight currently spoken paragraph or section without forcing auto-scroll
+      if (isActive && m.activeChunk && m.activeChunk.targetId) {
+        const target = document.querySelector(`[data-audio-target="${m.activeChunk.targetId}"]`);
+        if (target) {
+          target.classList.add(m.activeChunk.isBox ? 'story-audio-reading-box' : 'story-audio-reading');
+        }
+      }
+
+      // Sync compact sticky controls bar
+      if (stickyEl) {
+        if (isActive && isSpeechSynthesisSupported()) {
+          stickyEl.classList.remove('hidden');
+          const stickyToggle = document.getElementById('story-audio-sticky-toggle');
+          if (stickyToggle) {
+            const label = isPlaying ? 'Pause story audio' : 'Resume story audio';
+            stickyToggle.setAttribute('aria-label', label);
+            stickyToggle.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+            stickyToggle.innerHTML = getStoryAudioIconSvg(isPlaying ? 'pause' : 'play', 'w-4 h-4');
+          }
+          const stickyStatus = document.getElementById('story-audio-sticky-status');
+          if (stickyStatus) stickyStatus.textContent = `${isPlaying ? 'Listening' : 'Paused'} · ${storyAudio.speed}x`;
+          const stickySection = document.getElementById('story-audio-sticky-section');
+          if (stickySection) stickySection.textContent = m.sectionLabel;
+          const stickyFill = document.getElementById('story-audio-sticky-fill');
+          if (stickyFill) stickyFill.style.width = `${m.percent}%`;
+        } else {
+          stickyEl.classList.add('hidden');
+        }
+      }
+    }
+
+    function speakCurrentStoryChunk() {
+      if (!isSpeechSynthesisSupported()) return;
+      if (storyAudio.status !== 'playing') return;
+      const chunk = storyAudio.chunks[storyAudio.currentIndex];
+      if (!chunk) {
+        storyAudio.status = 'completed';
+        storyAudio.activeUtterance = null;
+        trackStoryAudioEvent('story_audio_complete', storyAudio.slug, storyAudio.speed);
+        syncStoryAudioUi();
+        return;
+      }
+
+      bindStoryAudioVoices();
+      const synth = window.speechSynthesis;
+      storyAudio.sessionId += 1;
+      const mySession = storyAudio.sessionId;
+
+      try {
+        synth.cancel();
+      } catch (e) {}
+
+      const utterance = new window.SpeechSynthesisUtterance(chunk.text);
+      const voice = storyAudio.preferredVoice || refreshStoryAudioVoices();
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang || 'en-GB';
+      } else {
+        utterance.lang = 'en-GB';
+      }
+      utterance.rate = storyAudio.speed;
+      utterance.pitch = 1;
+
+      utterance.onend = () => {
+        if (mySession !== storyAudio.sessionId || storyAudio.status !== 'playing') return;
+        storyAudio.activeUtterance = null;
+        if (storyAudio.currentIndex + 1 < storyAudio.chunks.length) {
+          storyAudio.currentIndex += 1;
+          syncStoryAudioUi();
+          speakCurrentStoryChunk();
+        } else {
+          storyAudio.currentIndex = storyAudio.chunks.length;
+          storyAudio.status = 'completed';
+          trackStoryAudioEvent('story_audio_complete', storyAudio.slug, storyAudio.speed);
+          syncStoryAudioUi();
+        }
+      };
+
+      utterance.onerror = (event) => {
+        if (mySession !== storyAudio.sessionId) return;
+        const errCode = event && event.error ? String(event.error).toLowerCase() : '';
+        if (errCode === 'canceled' || errCode === 'interrupted') return;
+        storyAudio.activeUtterance = null;
+        storyAudio.status = storyAudio.currentIndex > 0 ? 'paused' : 'idle';
+        syncStoryAudioUi();
+      };
+
+      storyAudio.activeUtterance = utterance;
+      syncStoryAudioUi();
+      try {
+        synth.speak(utterance);
+      } catch (e) {
+        storyAudio.activeUtterance = null;
+        storyAudio.status = 'idle';
+        syncStoryAudioUi();
+      }
+    }
+
+    function startStoryAudio(slug, startIndex = 0) {
+      if (!isSpeechSynthesisSupported()) {
+        syncStoryAudioUi();
+        return;
+      }
+      const post = findStoryPostBySlug(slug);
+      if (!post) return;
+      const plan = buildStoryNarrationPlan(post);
+      if (!plan.chunks.length) return;
+
+      storyAudio.slug = post.slug;
+      storyAudio.title = plan.content.title;
+      storyAudio.chunks = plan.chunks;
+      storyAudio.totalWords = plan.totalWords;
+      storyAudio.currentIndex = Math.max(0, Math.min(startIndex, plan.chunks.length - 1));
+      storyAudio.status = 'playing';
+
+      trackStoryAudioEvent('story_audio_play', storyAudio.slug, storyAudio.speed);
+      speakCurrentStoryChunk();
+    }
+
+    function playStoryAudio(slug) {
+      const targetSlug = slug || state.selectedBlogSlug;
+      if (!isSpeechSynthesisSupported() || !targetSlug) return;
+      if (storyAudio.slug === targetSlug && storyAudio.status === 'playing') {
+        return; // Prevent duplicate narration on repeated play taps
+      }
+      if (storyAudio.slug === targetSlug && storyAudio.status === 'paused') {
+        resumeStoryAudio();
+        return;
+      }
+      startStoryAudio(targetSlug, 0);
+    }
+
+    function pauseStoryAudio() {
+      if (storyAudio.status !== 'playing') return;
+      storyAudio.sessionId += 1;
+      storyAudio.status = 'paused';
+      storyAudio.activeUtterance = null;
+      if (isSpeechSynthesisSupported()) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      trackStoryAudioEvent('story_audio_pause', storyAudio.slug, storyAudio.speed);
+      syncStoryAudioUi();
+    }
+
+    function resumeStoryAudio() {
+      if (!isSpeechSynthesisSupported()) return;
+      if (storyAudio.status !== 'paused' || !storyAudio.chunks.length) return;
+      storyAudio.status = 'playing';
+      trackStoryAudioEvent('story_audio_play', storyAudio.slug, storyAudio.speed);
+      speakCurrentStoryChunk();
+    }
+
+    function toggleStoryAudio(slug) {
+      const targetSlug = slug || state.selectedBlogSlug;
+      if (!isSpeechSynthesisSupported() || !targetSlug) return;
+      if (storyAudio.slug === targetSlug && storyAudio.status === 'playing') {
+        pauseStoryAudio();
+      } else if (storyAudio.slug === targetSlug && storyAudio.status === 'paused') {
+        resumeStoryAudio();
+      } else {
+        startStoryAudio(targetSlug, 0);
+      }
+    }
+
+    function stopStoryAudio(options = {}) {
+      const { trackEvent = true, skipUiSync = false } = options;
+      const wasActive = storyAudio.status === 'playing' || storyAudio.status === 'paused';
+      const prevSlug = storyAudio.slug;
+
+      storyAudio.sessionId += 1;
+      storyAudio.status = 'idle';
+      storyAudio.currentIndex = 0;
+      storyAudio.activeUtterance = null;
+
+      if (isSpeechSynthesisSupported()) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      if (trackEvent && wasActive && prevSlug) {
+        trackStoryAudioEvent('story_audio_stop', prevSlug, storyAudio.speed);
+      }
+      if (!skipUiSync) {
+        syncStoryAudioUi();
+      }
+    }
+
+    function restartStoryAudio(slug) {
+      const targetSlug = slug || state.selectedBlogSlug;
+      if (!isSpeechSynthesisSupported() || !targetSlug) return;
+      startStoryAudio(targetSlug, 0);
+    }
+
+    function setStoryAudioSpeed(speed) {
+      const num = Number(speed);
+      if (!STORY_AUDIO_SPEEDS.includes(num)) return;
+      storyAudio.speed = num;
+      try {
+        localStorage.setItem(STORY_AUDIO_SPEED_KEY, String(num));
+      } catch (e) {}
+
+      if (storyAudio.status === 'playing' && storyAudio.chunks.length) {
+        // Apply new speed from the current chunk without restarting the story
+        speakCurrentStoryChunk();
+      } else {
+        syncStoryAudioUi();
+      }
+    }
+
+    function renderStoryAudioPlayerCard(post, plan) {
+      const supported = isSpeechSynthesisSupported();
+      const listenMinutes = estimateStoryListenMinutes(plan.totalWords, storyAudio.speed);
+
+      if (!supported) {
+        return `
+          <section id="story-audio-player" aria-label="Listen to this story" class="p-4 sm:p-5 rounded-3xl bg-white border border-[#EAE8E1] shadow-editorial space-y-1.5">
+            <div class="flex items-center gap-2 text-[#222222]">
+              <span class="w-8 h-8 rounded-full bg-[#FDF7DF] border border-[#F6D978] text-[#6A5308] flex items-center justify-center shrink-0">${getStoryAudioIconSvg('headphones', 'w-4 h-4')}</span>
+              <h2 class="font-display font-bold text-sm sm:text-base text-[#222222]">Listen to this story</h2>
+            </div>
+            <p class="text-xs sm:text-sm text-[#666666] leading-relaxed">Audio playback is not supported in this browser. You can still read the full story below.</p>
+          </section>
+        `;
+      }
+
+      bindStoryAudioVoices();
+      const m = getStoryAudioDisplayMetrics(post);
+      const isPlaying = m.status === 'playing';
+      const isPaused = m.status === 'paused';
+      const canStop = isPlaying || isPaused || m.status === 'completed';
+      const primaryLabel = isPlaying ? 'Pause' : (isPaused ? 'Resume' : 'Play');
+      const slugAttr = escapeHtml(post.slug);
+
+      return `
+        <section id="story-audio-player" aria-label="Listen to this story" class="p-4 sm:p-5 rounded-3xl bg-white border border-[#EAE8E1] shadow-editorial space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-9 h-9 rounded-full bg-[#FDF7DF] border border-[#F6D978] text-[#6A5308] flex items-center justify-center shrink-0">${getStoryAudioIconSvg('headphones', 'w-4 h-4')}</span>
+              <div class="min-w-0">
+                <h2 class="font-display font-bold text-sm sm:text-base text-[#222222] leading-snug">Listen to this story</h2>
+                <p id="story-audio-time" class="text-xs text-[#858585]">About ${listenMinutes} min listen</p>
+              </div>
+            </div>
+            <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1]" role="group" aria-label="Playback speed">
+              ${STORY_AUDIO_SPEEDS.map((spd) => {
+                const selected = spd === storyAudio.speed;
+                return `<button type="button" data-story-speed="${spd}" onclick="window.Sensoory.setStoryAudioSpeed(${spd})" aria-pressed="${selected ? 'true' : 'false'}" aria-label="Playback speed ${spd}x" class="${selected ? 'px-2.5 py-1 rounded-lg text-xs font-bold bg-[#222222] text-[#FAF9F5] transition' : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-[#555555] hover:text-[#222222] hover:bg-[#FAF9F5] transition'}">${spd}x</button>`;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="story-audio-toggle" onclick="window.Sensoory.toggleStoryAudio('${slugAttr}')" aria-pressed="${isPlaying ? 'true' : 'false'}" aria-label="${primaryLabel} story audio" class="px-4 py-2 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs sm:text-sm inline-flex items-center gap-2 shadow-sm transition">
+              ${getStoryAudioIconSvg(isPlaying ? 'pause' : 'play', 'w-4 h-4')}<span>${primaryLabel}</span>
+            </button>
+            <button type="button" id="story-audio-restart" onclick="window.Sensoory.restartStoryAudio('${slugAttr}')" aria-label="Restart story audio" class="px-3 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222] inline-flex items-center gap-1.5 transition">
+              ${getStoryAudioIconSvg('restart', 'w-3.5 h-3.5')}<span>Restart</span>
+            </button>
+            <button type="button" id="story-audio-stop" onclick="window.Sensoory.stopStoryAudio()" aria-label="Stop story audio" ${canStop ? '' : 'disabled'} class="px-3 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222] inline-flex items-center gap-1.5 transition ${canStop ? '' : 'opacity-50 cursor-not-allowed'}">
+              ${getStoryAudioIconSvg('stop', 'w-3.5 h-3.5')}<span>Stop</span>
+            </button>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-3 text-xs">
+              <span id="story-audio-section" class="text-[#555555] font-medium truncate">${escapeHtml(m.sectionLabel)}</span>
+              <span id="story-audio-percent" class="text-[#858585] font-semibold shrink-0">${(isPlaying || isPaused || m.status === 'completed') ? `${m.percent}%` : m.statusLabel}</span>
+            </div>
+            <div id="story-audio-progressbar" role="progressbar" aria-label="Story audio progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${m.percent}" aria-valuetext="${m.percent}% complete, ${escapeHtml(m.sectionLabel)}" class="h-1.5 w-full rounded-full bg-[#EAE8E1] overflow-hidden">
+              <div id="story-audio-progress-fill" class="story-audio-progress-fill h-full rounded-full" style="width: ${m.percent}%"></div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderStoryAudioStickyBar() {
+      if (!isSpeechSynthesisSupported()) return '';
+      const post = findStoryPostBySlug(state.selectedBlogSlug);
+      if (!post) return '';
+      const m = getStoryAudioDisplayMetrics(post);
+      const isPlaying = m.status === 'playing';
+      const isActive = isPlaying || m.status === 'paused';
+      const slugAttr = escapeHtml(post.slug);
+
+      return `
+        <aside id="story-audio-sticky" aria-label="Story audio playback controls" class="story-audio-sticky ${isActive ? '' : 'hidden'}">
+          <div class="rounded-2xl bg-white/95 backdrop-blur-md border border-[#EAE8E1] shadow-float px-3 py-2.5 flex items-center gap-3">
+            <button type="button" id="story-audio-sticky-toggle" onclick="window.Sensoory.toggleStoryAudio('${slugAttr}')" aria-pressed="${isPlaying ? 'true' : 'false'}" aria-label="${isPlaying ? 'Pause story audio' : 'Resume story audio'}" class="w-9 h-9 rounded-full bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] flex items-center justify-center shrink-0 shadow-sm transition">
+              ${getStoryAudioIconSvg(isPlaying ? 'pause' : 'play', 'w-4 h-4')}
+            </button>
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <span id="story-audio-sticky-status" class="font-bold text-[#6A5308] shrink-0">${isPlaying ? 'Listening' : 'Paused'} · ${storyAudio.speed}x</span>
+                <span id="story-audio-sticky-section" class="text-[#555555] truncate">${escapeHtml(m.sectionLabel)}</span>
+              </div>
+              <div class="h-1 w-full rounded-full bg-[#EAE8E1] overflow-hidden">
+                <div id="story-audio-sticky-fill" class="story-audio-progress-fill h-full rounded-full" style="width: ${m.percent}%"></div>
+              </div>
+            </div>
+            <button type="button" id="story-audio-sticky-stop" onclick="window.Sensoory.stopStoryAudio()" aria-label="Stop story audio" class="px-2.5 py-1.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-[11px] font-semibold text-[#222222] shrink-0 transition">Stop</button>
+          </div>
+        </aside>
+      `;
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => stopStoryAudio({ trackEvent: false, skipUiSync: true }));
+      window.addEventListener('beforeunload', () => stopStoryAudio({ trackEvent: false, skipUiSync: true }));
+    }
+
     function renderBlogPostView() {
       const post = (state.blogPosts || SEED_BLOG_POSTS).find((p) => p.slug === state.selectedBlogSlug && (p.status === 'published' || isAdminUser()));
       if (!post) {
@@ -7123,6 +7821,8 @@
         `;
       }
 
+      const plan = buildStoryNarrationPlan(post);
+      const { sections, faq, directAnswer } = plan.content;
       const relExps = (post.relatedExperiences || [])
         .map((id) => state.experiences.find((e) => e.id === id))
         .filter(Boolean);
@@ -7145,44 +7845,48 @@
               <span>·</span>
               <span>Updated ${escapeHtml(post.updatedAt || post.publishedAt)}</span>
             </div>
-            <h1 class="font-display font-extrabold text-3xl sm:text-4xl text-[#222222] leading-tight">${escapeHtml(post.title)}</h1>
+            <h1 data-audio-target="story-title" class="font-display font-extrabold text-3xl sm:text-4xl text-[#222222] leading-tight">${escapeHtml(post.title)}</h1>
             <p class="text-base text-[#555555] leading-relaxed">${escapeHtml(post.description)}</p>
           </header>
 
-          <div class="p-5 rounded-3xl bg-[#FDF7DF] border border-[#F6D978] space-y-1.5">
-            <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">Quick answer</p>
-            <p class="text-sm sm:text-base text-[#222222] leading-relaxed">${escapeHtml(post.directAnswer)}</p>
-          </div>
+          ${renderStoryAudioPlayerCard(post, plan)}
 
-          ${(post.sections || []).length >= 2 ? `
+          ${directAnswer ? `
+            <div data-audio-target="quick-answer" class="p-5 rounded-3xl bg-[#FDF7DF] border border-[#F6D978] space-y-1.5">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-[#6A5308]">Quick answer</p>
+              <p class="text-sm sm:text-base text-[#222222] leading-relaxed">${escapeHtml(directAnswer)}</p>
+            </div>
+          ` : ''}
+
+          ${sections.length >= 2 ? `
             <nav class="p-4 rounded-2xl bg-white border border-[#EAE8E1] space-y-2" aria-label="Table of contents">
               <p class="text-xs font-bold uppercase tracking-wider text-[#858585]">In this story</p>
               <ul class="space-y-1.5 text-sm">
-                ${(post.sections || []).map((s) => `<li><a href="#${escapeHtml(s.id)}" class="text-[#222222] hover:underline">${escapeHtml(s.heading)}</a></li>`).join('')}
+                ${sections.map((s) => `<li><a href="#${escapeHtml(s.id)}" class="text-[#222222] hover:underline">${escapeHtml(s.heading)}</a></li>`).join('')}
               </ul>
             </nav>
           ` : ''}
 
           <div class="space-y-7 text-[#333333] leading-relaxed">
-            ${(post.sections || []).map((s) => `
+            ${sections.map((s, sIdx) => `
               <section id="${escapeHtml(s.id)}" class="space-y-3">
-                <h2 class="font-display font-extrabold text-xl sm:text-2xl text-[#222222]">${escapeHtml(s.heading)}</h2>
-                ${(s.paragraphs || []).map((para) => `<p class="text-sm sm:text-base leading-relaxed">${escapeHtml(para)}</p>`).join('')}
-                ${(s.bullets && s.bullets.length) ? `
+                <h2 data-audio-target="sec-${sIdx}-h" class="font-display font-extrabold text-xl sm:text-2xl text-[#222222]">${escapeHtml(s.heading)}</h2>
+                ${s.paragraphs.map((para, pIdx) => `<p data-audio-target="sec-${sIdx}-p-${pIdx}" class="text-sm sm:text-base leading-relaxed">${escapeHtml(para)}</p>`).join('')}
+                ${s.bullets.length ? `
                   <ul class="list-disc pl-5 space-y-1.5 text-sm sm:text-base">
-                    ${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}
+                    ${s.bullets.map((b, bIdx) => `<li data-audio-target="sec-${sIdx}-b-${bIdx}">${escapeHtml(b)}</li>`).join('')}
                   </ul>
                 ` : ''}
               </section>
             `).join('')}
           </div>
 
-          ${(post.faq && post.faq.length) ? `
+          ${faq.length ? `
             <section class="p-5 sm:p-6 rounded-3xl bg-white border border-[#EAE8E1] space-y-4">
               <h2 class="font-display font-extrabold text-xl text-[#222222]">Frequently asked questions</h2>
               <div class="space-y-4">
-                ${post.faq.map((f) => `
-                  <div class="space-y-1">
+                ${faq.map((f, fIdx) => `
+                  <div data-audio-target="faq-${fIdx}" class="space-y-1">
                     <h3 class="font-display font-bold text-sm sm:text-base text-[#222222]">${escapeHtml(f.q)}</h3>
                     <p class="text-sm text-[#555555] leading-relaxed">${escapeHtml(f.a)}</p>
                   </div>
@@ -10690,10 +11394,14 @@
         <main class="flex-1">${mainContent}</main>
         ${renderFooter()}
         ${renderMobileBottomNav()}
+        ${state.route === 'blog-detail' ? renderStoryAudioStickyBar() : ''}
       `;
 
       renderGuestSaveBar();
       lucide.createIcons();
+      if (state.route === 'blog-detail') {
+        syncStoryAudioUi();
+      }
 
       const mergeForm = document.getElementById('merge-form');
       if (mergeForm) {
@@ -10753,6 +11461,28 @@
       openPlusSheet,
       openCustomExperienceModal,
       openAdminBlogStudio,
+      toggleStoryAudio,
+      playStoryAudio,
+      pauseStoryAudio,
+      stopStoryAudio() { stopStoryAudio({ trackEvent: true }); },
+      restartStoryAudio,
+      setStoryAudioSpeed,
+      getStoryAudioPlan(slug) {
+        const post = typeof slug === 'object' && slug !== null ? slug : findStoryPostBySlug(slug);
+        return post ? buildStoryNarrationPlan(post) : null;
+      },
+      getStoryAudioState() {
+        return {
+          slug: storyAudio.slug,
+          status: storyAudio.status,
+          speed: storyAudio.speed,
+          currentIndex: storyAudio.currentIndex,
+          totalChunks: storyAudio.chunks.length,
+          voiceName: storyAudio.preferredVoice ? storyAudio.preferredVoice.name : null,
+          voiceLang: storyAudio.preferredVoice ? storyAudio.preferredVoice.lang : null,
+          supported: isSpeechSynthesisSupported()
+        };
+      },
       openHowItWorks() {
         const target = document.getElementById('how-it-works');
         if (window.innerWidth >= 640 && target) {
