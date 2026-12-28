@@ -71,6 +71,18 @@ jobs:
           fi
           cat ci-phase2a-report.json
 
+      - name: Run Phase 2B glassmorphism, fluid UX & responsive screenshots suite
+        env:
+          PHASE2B_SCREENSHOTS_DIR: ci-screenshots/phase2b
+          PHASE2B_REPORT_JSON: ci-phase2b-report.json
+        run: |
+          set -o pipefail
+          if ! python3 tests/phase2b-glass-ux.spec.py 2>&1 | tee ci-phase2b.log; then
+            TAIL_MSG=$(tail -n 15 ci-phase2b.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=Phase2BGlassFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
       - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug + Release APKs
         run: |
           npm run build:android-www
@@ -100,6 +112,7 @@ jobs:
                   'assets/public/index.html',
                   'assets/public/app.js',
                   'assets/public/tailwind.min.css',
+                  'assets/public/android-shell.css',
                   'assets/public/fonts.css',
                   'assets/public/icons.js',
                   'assets/public/vendor/firebase.bundle.js',
@@ -119,6 +132,7 @@ jobs:
             ci-phase1b-report.json
             ci-cache-report.json
             ci-phase2a-report.json
+            ci-phase2b-report.json
 
       - name: Upload Android PR APK
         uses: actions/upload-artifact@v4
@@ -136,6 +150,7 @@ jobs:
           p1b = json.load(open('ci-phase1b-report.json'))
           cache = json.load(open('ci-cache-report.json'))
           p2a = json.load(open('ci-phase2a-report.json'))
+          p2b = json.load(open('ci-phase2b-report.json'))
           www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
           apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
           rel_b = int(os.environ.get('ANDROID_RELEASE_APK_BYTES', '0'))
@@ -149,6 +164,7 @@ jobs:
               f"- **Runtime Forbidden CDN Requests:** {p1b['browser']['forbiddenRequests']} | **JS Errors:** {len(p1b['browser']['errors'])}",
               f"- **Cache-Safety Suite:** {len(cache['passed'])}/8 passed, errors: {len(cache['errors'])}",
               f"- **Phase 2A Native Shell Suite:** passed (assetLinks={p2a['assetLinks']['packageName']}, splashHidden={p2a['checks']['coldStart']['splashHidden']}, darkBarSync={p2a['checks']['darkBarSync']['isDark']}, shares={len(p2a['checks']['nativeShareStory'])}, haptics={len(p2a['checks']['hapticsAfterRating'])}, externalBrowser={len(p2a['checks']['externalBrowser'])}, backPriority=OK, offlineBanner=OK)",
+              f"- **Phase 2B Glass & Fluid UX Suite:** passed (floatingNavBlur=OK, zeroCardBlur={p2b['checks']['glassMetrics390']['cardBlur']=='none'}, scrollRestoredY={p2b['checks']['scrollRestoration']['restoredScrollY']}, reducedTransparency={p2b['checks']['reducedTransparencyNavBlur']=='none'}, desktopNonRegression=OK, screenshots={len(p2b['screenshots'])})",
               f"- **Android Gradle Build:** `testDebugUnitTest` + `assembleDebug` + `assembleRelease` PASSED",
               "",
               "| Asset | Raw Bytes | Gzip Bytes |",

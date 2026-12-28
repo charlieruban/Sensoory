@@ -24,6 +24,9 @@
           const meta = document.getElementById('theme-color-meta');
           if (meta) meta.setAttribute('content', '#141413');
         }
+        if (localStorage.getItem('sensoory_reduce_transparency') === '1') {
+          document.documentElement.classList.add('sensoory-reduce-transparency');
+        }
       } catch (e) {}
     })();
   </script>
@@ -62,6 +65,7 @@
     })();
   </script>
   <link rel="stylesheet" href="/mobile-adaptive.css" />
+  <link rel="stylesheet" href="/android-shell.css" />
   <link rel="modulepreload" href="/vendor/firebase.bundle.js" data-sensoory-firebase="1" />
   <link rel="preload" as="fetch" href="/data/experiences.json" crossorigin="anonymous" data-sensoory-dataset="experiences" />
   <link rel="preload" as="fetch" href="/data/lists.json" crossorigin="anonymous" data-sensoory-dataset="lists" />
@@ -96,15 +100,33 @@
 
   <!-- App Root -->
   <div id="app" class="flex-1 flex flex-col">
-    <!-- Initial Loading Skeleton -->
-    <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
-      <svg class="w-14 h-14 animate-pulse mb-4" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path d="M32 7C17.2 7 8.5 18.8 10.2 33.4C11.9 48 23.4 57 36.8 55.2C50.2 53.4 57 41.2 54.8 27.2C52.6 13.2 44.8 7 32 7Z" fill="#F6D978"/>
-        <path d="M31.2 16.5C21.6 16.5 16.4 24.4 17.5 33.4C18.6 42.4 26.2 47.6 35.1 46.5C44 45.4 48.5 37.6 46.9 28.6C45.3 19.6 39.8 16.5 31.2 16.5Z" fill="#E6C04D" fill-opacity="0.6"/>
-        <path class="sensoory-logo-cutout" d="M31.5 24.5C26.8 24.5 24.2 28.4 24.8 32.8C25.4 37.2 29.2 39.8 33.6 39.2C38 38.6 40.2 34.7 39.4 30.3C38.6 25.9 35.8 24.5 31.5 24.5Z" fill="#FAF9F5"/>
-      </svg>
-      <p class="font-display font-semibold text-lg text-[#222222]">Tuning into Sensoory...</p>
-      <p class="text-sm text-[#858585] mt-1">Preparing your feelings journal</p>
+    <!-- Warm Editorial Skeleton Loading State -->
+    <div id="sensoory-boot-skeleton" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true" aria-label="Loading Sensoory">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <svg class="w-8 h-8" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 7C17.2 7 8.5 18.8 10.2 33.4C11.9 48 23.4 57 36.8 55.2C50.2 53.4 57 41.2 54.8 27.2C52.6 13.2 44.8 7 32 7Z" fill="#F6D978"/>
+            <path d="M31.2 16.5C21.6 16.5 16.4 24.4 17.5 33.4C18.6 42.4 26.2 47.6 35.1 46.5C44 45.4 48.5 37.6 46.9 28.6C45.3 19.6 39.8 16.5 31.2 16.5Z" fill="#E6C04D" fill-opacity="0.6"/>
+            <path class="sensoory-logo-cutout" d="M31.5 24.5C26.8 24.5 24.2 28.4 24.8 32.8C25.4 37.2 29.2 39.8 33.6 39.2C38 38.6 40.2 34.7 39.4 30.3C38.6 25.9 35.8 24.5 31.5 24.5Z" fill="#FAF9F5"/>
+          </svg>
+          <span class="font-display font-extrabold text-lg text-[#222222]">Sensoory</span>
+        </div>
+        <div class="sensoory-skeleton-bar h-8 w-24"></div>
+      </div>
+      <div class="sensoory-skeleton-card p-7 space-y-4">
+        <div class="sensoory-skeleton-bar h-7 w-3/4 max-w-md"></div>
+        <div class="sensoory-skeleton-bar h-7 w-2/3 max-w-sm"></div>
+        <div class="sensoory-skeleton-bar h-4 w-5/6 max-w-lg"></div>
+        <div class="flex gap-2 pt-2">
+          <div class="sensoory-skeleton-bar h-10 w-28"></div>
+          <div class="sensoory-skeleton-bar h-10 w-24"></div>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="sensoory-skeleton-card h-52"></div>
+        <div class="sensoory-skeleton-card h-52"></div>
+        <div class="sensoory-skeleton-card h-52 hidden sm:block"></div>
+      </div>
     </div>
   </div>
 

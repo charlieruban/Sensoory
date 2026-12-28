@@ -2653,6 +2653,7 @@
       if (patch.tried === true) next.wantToTry = false;
       if (patch.favourite === true) next.tried = true;
 
+      const prevUe = state.userExperiences[docId] ? { ...state.userExperiences[docId] } : null;
       state.userExperiences[docId] = next;
       triggerHaptic(patch.favourite === true ? 'success' : 'light');
       render();
@@ -2661,7 +2662,17 @@
       showToast(turnedOn ? toastOn : toastOff);
 
       if (firebaseReady) {
-        try { await setDoc(pubDoc('userExperiences', docId), next); } catch (e) {}
+        try {
+          await setDoc(pubDoc('userExperiences', docId), next);
+        } catch (e) {
+          if (typeof navigator !== 'undefined' && navigator.onLine !== false) {
+            if (prevUe) state.userExperiences[docId] = prevUe;
+            else delete state.userExperiences[docId];
+            render();
+            showToast('Could not save update. Please try again.', 'error');
+            return;
+          }
+        }
       }
 
       if (turnedOn && exp) {
@@ -2721,6 +2732,8 @@
       }
 
       const ratingDocId = `${state.user.uid}_${canonicalId}`;
+      const prevRatings = state.ratings.slice();
+      const prevUe = state.userExperiences[ratingDocId] ? { ...state.userExperiences[ratingDocId] } : null;
       const payload = {
         id: ratingDocId,
         userId: state.user.uid,
@@ -2750,7 +2763,16 @@
         try {
           await setDoc(pubDoc('ratings', ratingDocId), payload);
           await setDoc(pubDoc('userExperiences', ratingDocId), uePayload);
-        } catch (e) {}
+        } catch (e) {
+          if (typeof navigator !== 'undefined' && navigator.onLine !== false) {
+            state.ratings = prevRatings;
+            if (prevUe) state.userExperiences[ratingDocId] = prevUe;
+            else delete state.userExperiences[ratingDocId];
+            render();
+            showToast('Could not save rating. Please try again.', 'error');
+            return;
+          }
+        }
       }
       const exp = state.experiences.find((e) => e.id === canonicalId);
       if (exp) {
@@ -3133,6 +3155,26 @@
       if (shouldRender) render();
     }
 
+    const SCROLL_PRESERVE_ROUTES = new Set(['home', 'experiences', 'lists', 'blog', 'discover']);
+    const scrollMemory = {};
+
+    function rememberCurrentScroll() {
+      if (SCROLL_PRESERVE_ROUTES.has(state.route)) {
+        scrollMemory[state.route] = window.scrollY || document.documentElement.scrollTop || 0;
+      }
+    }
+
+    function restoreScrollForRoute(route, forceTop = false) {
+      if (!forceTop && SCROLL_PRESERVE_ROUTES.has(route) && typeof scrollMemory[route] === 'number' && scrollMemory[route] > 0) {
+        const y = scrollMemory[route];
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: 'instant' });
+        });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    }
+
     window.addEventListener('hashchange', () => {
       if (!seedDataLoaded) return;
       if (!isSyncingHash) applyRouteFromLocation(true);
@@ -3140,7 +3182,9 @@
     window.addEventListener('popstate', () => {
       if (!seedDataLoaded) return;
       if (!isSyncingHash) {
+        rememberCurrentScroll();
         applyRouteFromLocation(true);
+        restoreScrollForRoute(state.route, false);
         trackSpaPageView();
       }
     });
@@ -3162,7 +3206,9 @@
     }
 
     function navigate(route, params = {}) {
+      rememberCurrentScroll();
       const targetRoute = route;
+      const resetsFilter = params.category !== undefined || params.tag !== undefined || params.mood !== undefined || params.search !== undefined || params.country !== undefined;
       if (targetRoute === 'profile' && params.profileId) {
         const isViewingOther = !isSignedInMember() || params.profileId !== state.user.uid;
         if (isViewingOther && state.route !== 'profile') {
@@ -3199,8 +3245,8 @@
         stopStoryAudio({ trackEvent: false, skipUiSync: true });
       }
       syncLocationHash(true);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       render();
+      restoreScrollForRoute(targetRoute, resetsFilter || !SCROLL_PRESERVE_ROUTES.has(targetRoute));
       trackSpaPageView();
     }
 
@@ -6129,10 +6175,17 @@
         { id: 'blog', href: '/blog/', label: 'Stories' }
       ];
 
+      const isDetailRoute = ['experience-detail', 'list-detail', 'blog-detail', 'country-detail', 'review-detail', 'guidelines', 'contact'].includes(state.route);
+
       return `
         <header class="sticky top-0 z-40 bg-[#FAF9F5]/95 backdrop-blur-md border-b border-[#EAE8E1]">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-            <a href="/" onclick="window.Sensoory.handleLink(event, 'home')" class="flex items-center gap-2.5 text-left group shrink-0" aria-label="Sensoory home">
+            ${isDetailRoute ? `
+              <button type="button" onclick="window.Sensoory.navigateBack()" class="sensoory-native-back-btn text-[#222222] shrink-0" aria-label="Go back">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+            ` : ''}
+            <a href="/" onclick="window.Sensoory.handleLink(event, 'home')" class="sensoory-brand-link flex items-center gap-2.5 text-left group shrink-0" aria-label="Sensoory home">
               ${renderSensooryLogo('w-8 h-8 group-hover:scale-105 transition-transform')}
               <span class="font-display font-extrabold text-xl tracking-tight text-[#222222]">Sensoory</span>
             </a>
@@ -6860,6 +6913,7 @@
     }
 
     function persistMoodCalendarData(cal) {
+      const prevCal = { ...(state.moodCalendar || {}) };
       state.moodCalendar = cal;
       triggerHaptic('success');
       const ownerTag = isSignedInMember() && state.user ? state.user.uid : '__guest__';
@@ -6872,7 +6926,14 @@
           entries: cal,
           ownerId: state.user.uid,
           updatedAt: Date.now()
-        }, { merge: true }).catch(() => {});
+        }, { merge: true }).catch(() => {
+          if (typeof navigator !== 'undefined' && navigator.onLine !== false) {
+            state.moodCalendar = prevCal;
+            try { localStorage.setItem('sensoory_mood_calendar', JSON.stringify(prevCal)); } catch (e) {}
+            render();
+            showToast('Could not save mood check-in. Restored previous state.', 'error');
+          }
+        });
       }
     }
 
@@ -11003,6 +11064,9 @@
               <button type="button" onclick="window.Sensoory.toggleHaptics()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
                 <span>Haptics: ${areHapticsEnabled() ? 'On' : 'Off'}</span>
               </button>
+              <button type="button" onclick="window.Sensoory.toggleReducedTransparency()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Glass: ${document.documentElement.classList.contains('sensoory-reduce-transparency') ? 'Off' : 'On'}</span>
+              </button>
               <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
                 <span>Device Storage</span>
               </button>
@@ -12713,6 +12777,28 @@
         if (nextVal === 'on') triggerHaptic('light');
         render();
         showToast(nextVal === 'on' ? 'Haptic feedback enabled' : 'Haptic feedback muted');
+      },
+
+      toggleReducedTransparency() {
+        const nextReduced = !document.documentElement.classList.contains('sensoory-reduce-transparency');
+        document.documentElement.classList.toggle('sensoory-reduce-transparency', nextReduced);
+        try { localStorage.setItem('sensoory_reduce_transparency', nextReduced ? '1' : '0'); } catch (e) {}
+        triggerHaptic('selection');
+        render();
+        showToast(nextReduced ? 'Reduced transparency enabled' : 'Glass surfaces enabled');
+      },
+
+      navigateBack() {
+        triggerHaptic('selection');
+        if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          navigate('home');
+        }
+      },
+
+      getScrollMemory() {
+        return { ...scrollMemory };
       },
 
       async shareItem({ title = 'Sensoory', text = '', url = '' } = {}) {

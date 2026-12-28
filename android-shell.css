@@ -1,0 +1,341 @@
+/**
+ * Sensoory Warm Editorial Glassmorphism & Fluid Android UX (Phase 2B)
+ *
+ * Design principles:
+ * - Warm, calm, sparse, tactile glass tailored for Sensoory's paper & honey palette.
+ * - Real backdrop-filter blur ONLY on fixed chrome (floating bottom nav, glass header,
+ *   search overlay, modal/bottom sheets, sticky Story audio bar).
+ * - Scrolling cards use lightweight translucent gradients + specular borders (zero blur)
+ *   to protect 60fps scrolling on mid-range Android GPUs.
+ * - Full light/dark mode, prefers-reduced-motion, and prefers-reduced-transparency support.
+ * - Zero degradation to the desktop website (>= 1024px non-native).
+ */
+
+:root {
+  --glass-bg: rgba(255, 253, 248, 0.78);
+  --glass-bg-strong: rgba(255, 254, 250, 0.88);
+  --glass-header-bg: rgba(250, 249, 245, 0.80);
+  --glass-border: rgba(34, 34, 34, 0.08);
+  --glass-specular: rgba(255, 255, 255, 0.74);
+  --glass-shadow: 0 12px 32px -8px rgba(34, 34, 34, 0.14), 0 2px 6px -1px rgba(34, 34, 34, 0.06);
+  --card-surface: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 250, 244, 0.90) 100%);
+  --card-specular: rgba(255, 255, 255, 0.75);
+  --ambient-wash:
+    radial-gradient(640px 420px at 8% -6%, rgba(246, 217, 120, 0.16), transparent 65%),
+    radial-gradient(540px 380px at 94% 4%, rgba(243, 213, 181, 0.12), transparent 62%),
+    radial-gradient(560px 420px at 50% 100%, rgba(224, 232, 214, 0.10), transparent 68%);
+}
+
+html.dark {
+  --glass-bg: rgba(26, 26, 24, 0.80);
+  --glass-bg-strong: rgba(30, 30, 27, 0.90);
+  --glass-header-bg: rgba(20, 20, 19, 0.80);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-specular: rgba(255, 255, 255, 0.09);
+  --glass-shadow: 0 16px 38px -8px rgba(0, 0, 0, 0.58), 0 2px 8px -1px rgba(0, 0, 0, 0.35);
+  --card-surface: linear-gradient(165deg, rgba(34, 34, 31, 0.96) 0%, rgba(26, 26, 24, 0.92) 100%);
+  --card-specular: rgba(255, 255, 255, 0.06);
+  --ambient-wash:
+    radial-gradient(600px 400px at 10% -6%, rgba(246, 217, 120, 0.08), transparent 64%),
+    radial-gradient(500px 360px at 92% 6%, rgba(212, 165, 92, 0.06), transparent 62%);
+}
+
+/* =========================================================================
+   1. WARM SKELETON SHIMMER & SMOOTH GPU-COMPOSITED TRANSITIONS
+   ========================================================================= */
+@keyframes sensooryShimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.92; }
+  100% { opacity: 0.55; }
+}
+
+.sensoory-skeleton-bar {
+  background-color: #EAE8E1;
+  border-radius: 999px;
+  animation: sensooryShimmer 1.5s ease-in-out infinite;
+}
+
+.sensoory-skeleton-card {
+  background: var(--card-surface);
+  border: 1px solid #EAE8E1;
+  border-radius: 1.5rem;
+  animation: sensooryShimmer 1.5s ease-in-out infinite;
+}
+
+html.dark .sensoory-skeleton-bar {
+  background-color: #2C2C27;
+}
+
+html.dark .sensoory-skeleton-card {
+  border-color: #34342F;
+}
+
+@keyframes glassSheetUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes glassViewIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* =========================================================================
+   2. ANDROID & MOBILE-FIRST WARM GLASSMORPHISM (< 1024px or Native Android)
+   ========================================================================= */
+@media (max-width: 1023px) {
+  body {
+    background-image: var(--ambient-wash);
+    background-attachment: scroll;
+    padding-bottom: calc(6rem + var(--sab)) !important;
+  }
+
+  /* Glass App Header */
+  header.sticky {
+    background-color: var(--glass-header-bg) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border-bottom: 1px solid var(--glass-border) !important;
+    box-shadow: inset 0 -1px 0 var(--glass-specular), 0 4px 18px -6px rgba(34, 34, 34, 0.06);
+  }
+
+  /* Floating Glass Bottom Navigation Dock */
+  nav[aria-label="Mobile navigation"],
+  nav[aria-label="Mobile Navigation"] {
+    left: max(0.75rem, var(--sal)) !important;
+    right: max(0.75rem, var(--sar)) !important;
+    bottom: calc(0.65rem + var(--sab)) !important;
+    border-radius: 1.65rem !important;
+    background-color: var(--glass-bg) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--glass-border) !important;
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular) !important;
+    padding: 0.4rem 0.5rem !important;
+    gap: 0.25rem !important;
+  }
+
+  nav[aria-label="Mobile navigation"] a,
+  nav[aria-label="Mobile navigation"] button {
+    min-height: 44px;
+    transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+
+  nav[aria-label="Mobile navigation"] a:active,
+  nav[aria-label="Mobile navigation"] button:active {
+    transform: scale(0.95);
+  }
+
+  /* Keep Story Audio Sticky Bar, Toasts & Sound Dock cleanly above Floating Glass Nav */
+  #story-audio-sticky {
+    bottom: calc(5.4rem + var(--sab)) !important;
+  }
+
+  #story-audio-sticky > div {
+    background-color: var(--glass-bg-strong) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+    border: 1px solid var(--glass-border) !important;
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular) !important;
+  }
+
+  #toast-container {
+    bottom: calc(5.6rem + var(--sab)) !important;
+  }
+
+  #sensoory-sound-dock {
+    bottom: calc(5.4rem + var(--sab)) !important;
+  }
+
+  /* Glass Search Dropdown Surface */
+  #global-search-dropdown > div {
+    background-color: var(--glass-bg-strong) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+    backdrop-filter: blur(20px) saturate(145%);
+    border: 1px solid var(--glass-border) !important;
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular) !important;
+  }
+
+  /* Glass Modal & Bottom Sheets (Rating Flow, Mood Check-In, Plus Sheet, Sign-In) */
+  #modal-root > div > div {
+    background-color: var(--glass-bg-strong) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(145%);
+    backdrop-filter: blur(22px) saturate(145%);
+    border: 1px solid var(--glass-border) !important;
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular) !important;
+    animation: glassSheetUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  /* Story Audio Player Surface */
+  #story-audio-player {
+    background-color: var(--glass-bg-strong) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border: 1px solid var(--glass-border) !important;
+    box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-specular);
+  }
+
+  /* Scrolling Cards: Glass feel via lightweight gradient + specular border (ZERO backdrop-filter for 60fps) */
+  main article.bg-white,
+  main section.bg-white,
+  main a.bg-white {
+    background: var(--card-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: 0 4px 16px -4px rgba(34, 34, 34, 0.06), inset 0 1px 0 var(--card-specular);
+  }
+
+  html.dark main article.bg-white,
+  html.dark main section.bg-white,
+  html.dark main a.bg-white {
+    box-shadow: 0 6px 20px -4px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--card-specular);
+  }
+
+  /* Fluid View Transitions using GPU transform + opacity only */
+  .animate-view {
+    animation: glassViewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+}
+
+/* =========================================================================
+   3. NATIVE ANDROID SHELL HEADER (CENTERED COMPACT IDENTITY + BACK BUTTON)
+   ========================================================================= */
+html.sensoory-android body {
+  background-image: var(--ambient-wash);
+}
+
+html.sensoory-android header.sticky > div {
+  position: relative;
+}
+
+.sensoory-native-back-btn {
+  display: none;
+}
+
+html.sensoory-android .sensoory-native-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 999px;
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  transition: transform 0.12s ease;
+}
+
+html.sensoory-android .sensoory-native-back-btn:active {
+  transform: scale(0.93);
+}
+
+/* Small centered Sensoory mark in native Android header on compact screens */
+@media (max-width: 639px) {
+  html.sensoory-android header.sticky .sensoory-brand-link {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 0.4rem !important;
+  }
+
+  html.sensoory-android header.sticky .sensoory-brand-link svg {
+    width: 1.65rem !important;
+    height: 1.65rem !important;
+  }
+
+  html.sensoory-android header.sticky .sensoory-brand-link span {
+    font-size: 0.98rem !important;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Subtle bottom-sheet handle indicator on phones */
+@media (max-width: 639px) {
+  #modal-root > div.items-end > div::before {
+    content: '';
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 999px;
+    background-color: rgba(133, 133, 133, 0.35);
+    margin: -0.5rem auto 0.75rem auto;
+  }
+}
+
+/* =========================================================================
+   4. ACCESSIBILITY: REDUCED TRANSPARENCY & REDUCED MOTION
+   ========================================================================= */
+@media (prefers-reduced-transparency: reduce) {
+  header.sticky,
+  nav[aria-label="Mobile navigation"],
+  nav[aria-label="Mobile Navigation"],
+  #story-audio-sticky > div,
+  #story-audio-player,
+  #global-search-dropdown > div,
+  #modal-root > div > div {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-color: #FFFFFF !important;
+  }
+
+  html.dark header.sticky,
+  html.dark nav[aria-label="Mobile navigation"],
+  html.dark nav[aria-label="Mobile Navigation"],
+  html.dark #story-audio-sticky > div,
+  html.dark #story-audio-player,
+  html.dark #global-search-dropdown > div,
+  html.dark #modal-root > div > div {
+    background-color: #1E1E1C !important;
+  }
+}
+
+html.sensoory-reduce-transparency header.sticky,
+html.sensoory-reduce-transparency nav[aria-label="Mobile navigation"],
+html.sensoory-reduce-transparency nav[aria-label="Mobile Navigation"],
+html.sensoory-reduce-transparency #story-audio-sticky > div,
+html.sensoory-reduce-transparency #story-audio-player,
+html.sensoory-reduce-transparency #global-search-dropdown > div,
+html.sensoory-reduce-transparency #modal-root > div > div {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: #FFFFFF !important;
+}
+
+html.dark.sensoory-reduce-transparency header.sticky,
+html.dark.sensoory-reduce-transparency nav[aria-label="Mobile navigation"],
+html.dark.sensoory-reduce-transparency nav[aria-label="Mobile Navigation"],
+html.dark.sensoory-reduce-transparency #story-audio-sticky > div,
+html.dark.sensoory-reduce-transparency #story-audio-player,
+html.dark.sensoory-reduce-transparency #global-search-dropdown > div,
+html.dark.sensoory-reduce-transparency #modal-root > div > div {
+  background-color: #1E1E1C !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sensoory-skeleton-bar,
+  .sensoory-skeleton-card,
+  .animate-view,
+  #modal-root > div > div {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  nav[aria-label="Mobile navigation"] a:active,
+  nav[aria-label="Mobile navigation"] button:active,
+  html.sensoory-android .sensoory-native-back-btn:active {
+    transform: none !important;
+  }
+}
