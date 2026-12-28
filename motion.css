@@ -1,0 +1,532 @@
+/* ==========================================================================
+   Sensoory Fluid Motion & Tactile Micro-Interactions
+   Warm, calm, responsive GPU motion (transform & opacity only).
+   Respects prefers-reduced-motion and reduced transparency settings.
+   ========================================================================== */
+
+:root {
+  --sm-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --sm-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --sm-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --sm-dur-page-out: 200ms;
+  --sm-dur-page-in: 280ms;
+  --sm-dur-nav: 300ms;
+  --sm-dur-sheet: 280ms;
+  --sm-dur-modal: 240ms;
+  --sm-dur-chip: 340ms;
+}
+
+/* --------------------------------------------------------------------------
+   1. VIEW TRANSITIONS API (Stable chrome + flowing content + sliding nav pill)
+   -------------------------------------------------------------------------- */
+header.sticky {
+  view-transition-name: sensoory-header;
+}
+
+nav[aria-label="Mobile navigation"] {
+  view-transition-name: sensoory-mobile-nav;
+}
+
+main.flex-1 {
+  view-transition-name: sensoory-main;
+}
+
+@media (min-width: 1024px) {
+  header nav a[aria-current="page"] {
+    view-transition-name: sensoory-nav-pill-desktop;
+  }
+}
+
+@media (max-width: 1023px) {
+  nav[aria-label="Mobile navigation"] a[aria-current="page"] {
+    view-transition-name: sensoory-nav-pill-mobile;
+  }
+}
+
+/* Keep fixed header and mobile bottom bar steady during route transitions */
+::view-transition-old(sensoory-header),
+::view-transition-new(sensoory-header),
+::view-transition-old(sensoory-mobile-nav),
+::view-transition-new(sensoory-mobile-nav) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Smooth GPU morph for active tab pill across tabs */
+::view-transition-group(sensoory-nav-pill-desktop),
+::view-transition-group(sensoory-nav-pill-mobile) {
+  animation-duration: var(--sm-dur-nav);
+  animation-timing-function: var(--sm-ease-fluid);
+}
+
+/* Main page content glides softly without hard jump or blank flash */
+::view-transition-old(sensoory-main) {
+  animation: sensooryPageOut var(--sm-dur-page-out) var(--sm-ease-fluid) both;
+}
+
+::view-transition-new(sensoory-main) {
+  animation: sensooryPageIn var(--sm-dur-page-in) var(--sm-ease-fluid) both;
+}
+
+@keyframes sensooryPageOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes sensooryPageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Limit expensive card blur while a page transition is actively running */
+html.sensoory-vt-active main article.bg-white,
+html.sensoory-vt-active main section.bg-white,
+html.sensoory-vt-active main div.bg-white,
+html.sensoory-vt-active main a.bg-white {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Graceful fallback page entrance when View Transitions are not supported */
+.animate-view {
+  animation: sensooryPageIn var(--sm-dur-page-in) var(--sm-ease-fluid) both;
+}
+
+/* When View Transitions API handles the swap, skip double entrance animation on .animate-view */
+html.sensoory-vt-active .animate-view {
+  animation: none !important;
+}
+
+/* Non-VT fallback FLIP nav indicator helper */
+.sensoory-nav-flip {
+  transition: transform var(--sm-dur-nav) var(--sm-ease-fluid);
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   2. GENTLE CARD STAGGER & PROGRESSIVE SCROLL REVEAL
+   -------------------------------------------------------------------------- */
+@keyframes sensooryCardReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+#app main .grid > article.bg-white:nth-child(-n+8),
+#app main .grid > a.bg-white:nth-child(-n+8) {
+  animation: sensooryCardReveal 280ms var(--sm-ease-fluid) backwards;
+}
+
+#app main .grid > article.bg-white:nth-child(1),
+#app main .grid > a.bg-white:nth-child(1) { animation-delay: 0ms; }
+#app main .grid > article.bg-white:nth-child(2),
+#app main .grid > a.bg-white:nth-child(2) { animation-delay: 28ms; }
+#app main .grid > article.bg-white:nth-child(3),
+#app main .grid > a.bg-white:nth-child(3) { animation-delay: 56ms; }
+#app main .grid > article.bg-white:nth-child(4),
+#app main .grid > a.bg-white:nth-child(4) { animation-delay: 84ms; }
+#app main .grid > article.bg-white:nth-child(5),
+#app main .grid > a.bg-white:nth-child(5) { animation-delay: 112ms; }
+#app main .grid > article.bg-white:nth-child(6),
+#app main .grid > a.bg-white:nth-child(6) { animation-delay: 140ms; }
+#app main .grid > article.bg-white:nth-child(7),
+#app main .grid > a.bg-white:nth-child(7) { animation-delay: 168ms; }
+#app main .grid > article.bg-white:nth-child(8),
+#app main .grid > a.bg-white:nth-child(8) { animation-delay: 196ms; }
+
+/* Progressive below-the-fold scroll reveal (only added by JS to off-screen sections) */
+.sensoory-reveal-pending {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0);
+}
+
+.sensoory-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 320ms var(--sm-ease-fluid), transform 320ms var(--sm-ease-fluid);
+}
+
+/* --------------------------------------------------------------------------
+   3. FEELING CHIPS ("How are you feeling today?") JOYFUL MICRO-INTERACTIONS
+   -------------------------------------------------------------------------- */
+[data-mood-chip],
+[data-cal-mood] {
+  position: relative;
+  overflow: visible;
+  transition:
+    transform 180ms var(--sm-ease-fluid),
+    background-color 220ms var(--sm-ease-fluid),
+    border-color 220ms var(--sm-ease-fluid),
+    box-shadow 240ms var(--sm-ease-fluid);
+}
+
+[data-mood-chip]:active,
+[data-cal-mood]:active {
+  transform: scale(0.95);
+}
+
+/* Expanding butter-gold ripple ring (zero layout shift) */
+[data-mood-chip]::after,
+[data-cal-mood]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 2px solid rgba(235, 198, 72, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.92);
+}
+
+[data-mood-chip].sensoory-mood-ripple::after,
+[data-cal-mood].sensoory-mood-ripple::after {
+  animation: sensooryMoodRipple 420ms var(--sm-ease-out) forwards;
+}
+
+@keyframes sensooryMoodRipple {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.94);
+  }
+  65% {
+    opacity: 0.35;
+    transform: scale(1.09);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+/* Soft spring emoji scale pop */
+@keyframes sensooryEmojiPop {
+  0% {
+    transform: scale(1);
+  }
+  32% {
+    transform: scale(1.34) translateY(-1px);
+  }
+  62% {
+    transform: scale(0.93);
+  }
+  84% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.sensoory-emoji-pop {
+  display: inline-block;
+  animation: sensooryEmojiPop var(--sm-dur-chip) var(--sm-ease-spring) both;
+}
+
+/* Crisp SVG checkmark draw-in on selected feeling chip */
+.sensoory-check-svg {
+  display: block;
+}
+
+.sensoory-check-path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 0;
+}
+
+[data-mood-chip].sensoory-mood-ripple .sensoory-check-path,
+[data-cal-mood].sensoory-mood-ripple .sensoory-check-path {
+  animation: sensooryCheckDraw 260ms var(--sm-ease-fluid) both;
+}
+
+@keyframes sensooryCheckDraw {
+  from {
+    stroke-dashoffset: 18;
+    opacity: 0.25;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+/* Saved privately status and gentle affirmation slide-in */
+@keyframes sensooryMsgSlide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sensoory-msg-enter {
+  animation: sensooryMsgSlide 240ms var(--sm-ease-fluid) both;
+}
+
+/* --------------------------------------------------------------------------
+   4. BUTTONS, EXPERIENCE & LIST CARDS, STAR RATINGS
+   -------------------------------------------------------------------------- */
+#app button,
+#app a.rounded-xl,
+#app a.rounded-2xl,
+header button,
+header a.rounded-xl,
+#modal-root button {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 180ms;
+  transition-timing-function: var(--sm-ease-fluid);
+}
+
+#app button:active:not(:disabled),
+header button:active:not(:disabled),
+#modal-root button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Experience & list cards lift gently with subtle artwork panel glide */
+#app article.bg-white.rounded-2xl,
+#app article.bg-white.rounded-3xl,
+#app a.bg-white.rounded-2xl,
+#app a.bg-white.rounded-3xl {
+  transition: transform 240ms var(--sm-ease-fluid), box-shadow 240ms var(--sm-ease-fluid), border-color 220ms var(--sm-ease-fluid);
+}
+
+@media (hover: hover) {
+  #app article.bg-white.rounded-2xl:hover,
+  #app article.bg-white.rounded-3xl:hover,
+  #app a.bg-white.rounded-2xl:hover,
+  #app a.bg-white.rounded-3xl:hover {
+    transform: translate3d(0, -3px, 0);
+  }
+
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child,
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child svg,
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child img,
+  #app article.bg-white.rounded-3xl:hover img,
+  #app a.bg-white.rounded-2xl:hover img {
+    transform: scale(1.035);
+  }
+}
+
+#app article.bg-white.rounded-2xl > a {
+  overflow: hidden;
+}
+
+#app article.bg-white.rounded-2xl > a > div:first-child,
+#app article.bg-white.rounded-2xl > a > div:first-child svg,
+#app article.bg-white.rounded-2xl > a > div:first-child img,
+#app article.bg-white.rounded-3xl img,
+#app a.bg-white.rounded-2xl img {
+  transition: transform 320ms var(--sm-ease-fluid);
+  will-change: transform;
+}
+
+#app article.bg-white.rounded-2xl:active,
+#app a.bg-white.rounded-2xl:active {
+  transform: scale(0.985);
+}
+
+/* Star rating spring pop (guided first-run & experience detail half-star pills) */
+@keyframes sensooryStarPop {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.24) rotate(-5deg);
+  }
+  72% {
+    transform: scale(0.95) rotate(2deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.sensoory-star-pop {
+  animation: sensooryStarPop 320ms var(--sm-ease-spring) both;
+}
+
+/* --------------------------------------------------------------------------
+   5. MODALS, PLUS SHEET, SEARCH DROPDOWN, CALENDAR & TOASTS
+   -------------------------------------------------------------------------- */
+@keyframes sensooryBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sensoorySheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sensooryDialogFadeScale {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+#modal-root > div.fixed {
+  animation: sensooryBackdropIn 180ms var(--sm-ease-fluid) both;
+}
+
+#modal-root > div.fixed > div.bg-white {
+  animation: sensoorySheetSlideUp var(--sm-dur-sheet) var(--sm-ease-fluid) both;
+}
+
+@media (min-width: 640px) {
+  #modal-root > div.fixed > div.bg-white {
+    animation: sensooryDialogFadeScale var(--sm-dur-modal) var(--sm-ease-fluid) both;
+  }
+}
+
+/* Search dropdown gentle fade + slide down */
+@keyframes sensooryDropdownIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+#app #global-search-dropdown > div {
+  transform-origin: top center;
+  animation: sensooryDropdownIn 190ms var(--sm-ease-fluid) both;
+}
+
+/* Calendar month grid gentle crossfade */
+.sensoory-cal-grid-enter {
+  animation: sensooryMsgSlide 220ms var(--sm-ease-fluid) both;
+}
+
+/* Calendar day cell tap polish */
+[data-cal-day] {
+  transition: transform 160ms var(--sm-ease-fluid), border-color 180ms ease, background-color 180ms ease, box-shadow 200ms ease;
+}
+
+[data-cal-day]:hover {
+  transform: translate3d(0, -1px, 0);
+}
+
+[data-cal-day]:active {
+  transform: scale(0.94);
+}
+
+/* Toast gentle upward slide-in */
+@keyframes sensooryToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.sensoory-toast-enter {
+  animation: sensooryToastIn 240ms var(--sm-ease-fluid) both;
+}
+
+/* --------------------------------------------------------------------------
+   6. ACCESSIBILITY: REDUCED MOTION & REDUCED TRANSPARENCY
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .animate-view,
+  #app main .grid > article.bg-white,
+  #app main .grid > a.bg-white,
+  .sensoory-emoji-pop,
+  .sensoory-star-pop,
+  .sensoory-msg-enter,
+  .sensoory-toast-enter,
+  .sensoory-cal-grid-enter,
+  #modal-root > div.fixed,
+  #modal-root > div.fixed > div.bg-white,
+  #app #global-search-dropdown > div,
+  [data-mood-chip].sensoory-mood-ripple::after,
+  [data-cal-mood].sensoory-mood-ripple::after,
+  [data-mood-chip].sensoory-mood-ripple .sensoory-check-path,
+  [data-cal-mood].sensoory-mood-ripple .sensoory-check-path {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .sensoory-reveal-pending,
+  .sensoory-reveal-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  #app article.bg-white.rounded-2xl:hover,
+  #app article.bg-white.rounded-3xl:hover,
+  #app a.bg-white.rounded-2xl:hover,
+  #app a.bg-white.rounded-3xl:hover,
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child,
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child svg,
+  #app article.bg-white.rounded-2xl:hover > a > div:first-child img,
+  [data-cal-day]:hover,
+  #app button:active,
+  [data-mood-chip]:active {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-mood-chip]::after,
+  [data-cal-mood]::after {
+    display: none !important;
+  }
+}
+
+html.sensoory-reduce-transparency [data-mood-chip]::after,
+html.sensoory-reduce-transparency [data-cal-mood]::after {
+  display: none !important;
+}
+
+html.sensoory-reduce-transparency ::view-transition-old(sensoory-main),
+html.sensoory-reduce-transparency ::view-transition-new(sensoory-main) {
+  animation-duration: 140ms !important;
+}
