@@ -52,3 +52,31 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-live:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait briefly for GitHub Pages CDN edge propagation
+        run: sleep 15
+
+      - name: Install Python Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install chromium
+
+      - name: Run automated live sensoory.com verification
+        env:
+          LIVE_VERIFY_REPORT_JSON: ci-live-verify.json
+        run: |
+          set -o pipefail
+          if ! python3 tests/live-verify.spec.py 2>&1 | tee ci-live.log; then
+            TAIL_MSG=$(tail -n 20 ci-live.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=LiveVerifyFailed::${TAIL_MSG}"
+            exit 1
+          fi
+          SUMMARY=$(python3 -c 'import json; d=json.load(open("ci-live-verify.json")); print("OK sitemap=", d["http"]["sitemapCount"], "gaScript=", d["http"]["gaScriptCount"], "homeBytes=", d["http"]["homeBytes"], "sw=", d["browser"]["checks"]["serviceWorker"].get("activeKey"), "forbidden=", len(d["browser"]["forbiddenRequests"]), "jsErr=", len(d["browser"]["jsErrors"]), "darkBg=", d["browser"]["checks"]["darkModeBg"])')
+          echo "::notice title=LiveSiteVerified::${SUMMARY}"

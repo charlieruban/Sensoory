@@ -330,6 +330,7 @@ async function main() {
   // Copy static assets that exist in repo root (keeps CNAME, manifest, css, js, data/, icons, banners, assets intact)
   const skipEntries = new Set([
     '.git', '.github', '.gitignore', '.build-assets', 'dist', 'www', 'node_modules',
+    'android', 'ios', 'capacitor.config.json', 'docs', 'cap-android', 'cap-ios', 'cap-resources',
     'src', 'scripts', 'tests', 'package.json', 'package-lock.json', 'tailwind.config.js',
     'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js', 'app.js'
   ]);
@@ -1143,6 +1144,27 @@ Sitemap: ${SITE_URL}/sitemap.xml
 
   // 9. Copy SPA fallback 404.html so any unknown/new dynamic clean URL still boots the app cleanly
   writeFile('404.html', templateHtml);
+
+  // 10. Android App Links (.well-known/assetlinks.json) and .nojekyll for GitHub Pages dotfile serving
+  writeFile('.nojekyll', '');
+  const rawFingerprints = (process.env.SENSOORY_APP_LINKS_SHA256 || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const fingerprints = rawFingerprints.length > 0
+    ? rawFingerprints
+    : ['REPLACE_WITH_PLAY_APP_SIGNING_SHA256_FINGERPRINT'];
+  const assetLinks = [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.sensoory.app',
+        sha256_cert_fingerprints: fingerprints
+      }
+    }
+  ];
+  writeFile('.well-known/assetlinks.json', JSON.stringify(assetLinks, null, 2) + '\n');
 
   const totalGeneratedPages = 7 + publicExps.length + publicLists.length + countryPages.length + publishedPosts.length + publicMembers.length;
   console.log(`[seo] Build complete -> dist/`);

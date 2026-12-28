@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sensoory_bg">#141413</color>
+    <color name="sensoory_surface">#1E1E1C</color>
+    <color name="sensoory_ink">#F4F3EE</color>
+    <color name="sensoory_accent">#F6D978</color>
+    <color name="colorPrimary">#141413</color>
+    <color name="colorPrimaryDark">#141413</color>
+    <color name="colorAccent">#F6D978</color>
+</resources>

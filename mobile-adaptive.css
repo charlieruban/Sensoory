@@ -214,3 +214,27 @@ header.sticky {
     white-space: nowrap;
   }
 }
+
+/* 7. Native Android Capacitor shell refinements (no website footer or browser-like chrome) */
+html.sensoory-android body {
+  overscroll-behavior-y: contain;
+}
+
+html.sensoory-android footer {
+  display: none !important;
+}
+
+html.sensoory-android header.sticky,
+html.sensoory-android nav[aria-label="Mobile navigation"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.sensoory-android .sensoory-native-only {
+  display: block;
+}
+
+.sensoory-native-only {
+  display: none;
+}
+

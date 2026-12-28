@@ -1,3 +1,20 @@
+    import {
+      isNativeApp,
+      isAndroidNative,
+      applyNativeDocumentClasses,
+      hideNativeSplash,
+      syncNativeSystemBars,
+      areHapticsEnabled,
+      triggerHaptic,
+      shareContent,
+      openExternalUrl,
+      parseSensooryDeepLink,
+      getNativeAppInfo,
+      initNativeShellLifecycle
+    } from './src/native-bridge.js';
+
+    applyNativeDocumentClasses();
+
     // =========================================================================
     // 1. FIREBASE CONFIGURATION, OFFLINE-SAFE LOADER & STRICT PATH HELPERS
     // =========================================================================
@@ -2614,6 +2631,7 @@
         state.guestActions[canonicalId] = next;
         state.guestBarDismissed = false;
         saveGuestStore(state.guestActions);
+        triggerHaptic('light');
         render();
         showToast(Object.values(patch)[0] ? `${toastOn} (saved locally, sign up to keep forever)` : toastOff);
         return;
@@ -2636,6 +2654,7 @@
       if (patch.favourite === true) next.tried = true;
 
       state.userExperiences[docId] = next;
+      triggerHaptic(patch.favourite === true ? 'success' : 'light');
       render();
 
       const turnedOn = Object.values(patch)[0];
@@ -2695,6 +2714,7 @@
         state.guestActions[canonicalId] = { ...cur, tried: true, wantToTry: false, rating: val };
         state.guestBarDismissed = false;
         saveGuestStore(state.guestActions);
+        triggerHaptic(val >= 4.5 ? 'success' : 'medium');
         render();
         showToast(`Rated ${val.toFixed(1)}★, sign up anytime to save your taste profile!`);
         return;
@@ -2722,6 +2742,7 @@
         updatedAt: Date.now()
       };
       state.userExperiences[ratingDocId] = uePayload;
+      triggerHaptic(val >= 4.5 ? 'success' : 'medium');
       render();
       showToast(`Rated ${val.toFixed(1)} / 5.0 ★`);
 
@@ -5840,7 +5861,11 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="sc-download" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">
+                <button type="button" id="sc-native-share" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F6D978] hover:bg-[#EBC858] text-[#222222] font-display font-bold text-xs">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                  <span>Share</span>
+                </button>
+                <button type="button" id="sc-download" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-[#222222] font-display font-bold text-xs">
                   <i data-lucide="download" class="w-4 h-4"></i>
                   <span>Download PNG</span>
                 </button>
@@ -5857,6 +5882,13 @@
 
         document.getElementById('sc-fmt-feed').onclick = () => { format = 'feed'; renderModal(); };
         document.getElementById('sc-fmt-story').onclick = () => { format = 'story'; renderModal(); };
+        document.getElementById('sc-native-share').onclick = async () => {
+          await window.Sensoory.shareItem({
+            title: data.title || 'Sensoory',
+            text: data.subtitle || data.title || 'Discover human feelings on Sensoory',
+            url: data.shareUrl
+          });
+        };
         document.getElementById('sc-download').onclick = () => {
           const canvas = document.getElementById('share-card-canvas');
           if (!canvas) return;
@@ -6582,9 +6614,15 @@
         if (cb) cb.onchange = () => { includePrivate = cb.checked; draw(); };
         const copyBtn = document.getElementById('mem-copy-share-btn');
         if (copyBtn) copyBtn.onclick = async () => {
-          const shareUrl = `https://sensoory.com/experience/${encodeURIComponent(mem.exp.slug || mem.exp.id)}`;
-          const shareText = `${mem.yearsAgo === 1 ? 'One year ago today' : `On this day in ${mem.year}`}: ${mem.exp.title}${mem.rating ? ` (${Number(mem.rating).toFixed(1)}★)` : ''}${displayText ? `\n"${displayText.slice(0, 260)}"` : ''}\n${shareUrl}`;
-          try { await navigator.clipboard.writeText(shareText); showToast('Memory card text & link copied!'); } catch (e) { showToast('Copied to share!'); }
+          const shareUrl = `https://sensoory.com/experience/${encodeURIComponent(mem.exp.slug || mem.exp.id)}/`;
+          const shareText = `${mem.yearsAgo === 1 ? 'One year ago today' : `On this day in ${mem.year}`}: ${mem.exp.title}${mem.rating ? ` (${Number(mem.rating).toFixed(1)}★)` : ''}${displayText ? `\n"${displayText.slice(0, 260)}"` : ''}`;
+          const res = await shareContent({ title: mem.exp.title, text: shareText, url: shareUrl });
+          if (res.shared) {
+            showToast('Memory shared!');
+          } else if (!res.cancelled) {
+            await copyTextToClipboard(`${shareText}\n${shareUrl}`);
+            showToast('Memory card text & link copied!');
+          }
           closeModal();
         };
       };
@@ -6823,6 +6861,7 @@
 
     function persistMoodCalendarData(cal) {
       state.moodCalendar = cal;
+      triggerHaptic('success');
       const ownerTag = isSignedInMember() && state.user ? state.user.uid : '__guest__';
       try {
         localStorage.setItem('sensoory_mood_calendar', JSON.stringify(cal));
@@ -8306,7 +8345,7 @@
           <section class="flex flex-wrap items-center gap-2.5">
             ${relList ? `<a href="/lists/${encodeURIComponent(relList.slug || slugify(relList.title))}/" onclick="event.preventDefault(); window.Sensoory.navigate('list-detail', { listId: '${escapeHtml(relList.id)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">List: ${escapeHtml(relList.title)} →</a>` : ''}
             ${relCountry ? `<a href="/countries/${encodeURIComponent(relCountry.slug)}/" onclick="event.preventDefault(); window.Sensoory.navigate('country-detail', { countrySlug: '${escapeHtml(relCountry.slug)}' })" class="px-4 py-2 rounded-xl bg-white border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">${relCountry.flag} Feelings of ${escapeHtml(relCountry.name)} →</a>` : ''}
-            <button type="button" onclick="navigator.clipboard?.writeText('${shareUrl}'); window.Sensoory.showToast('Story link copied');" class="px-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">Share story link</button>
+            <button type="button" onclick="window.Sensoory.shareStoryBySlug('${escapeHtml(post.slug)}')" class="px-4 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]">Share story link</button>
           </section>
 
 
@@ -10949,6 +10988,31 @@
       };
     }
 
+    function renderNativeAppSettingsCard() {
+      return `
+          <section class="sensoory-native-only bg-white border border-[#EAE8E1] rounded-3xl p-5 space-y-4 shadow-editorial mt-6" aria-label="App settings">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display font-bold text-base text-[#222222]">App Settings</h2>
+              <span class="text-[11px] text-[#858585] font-medium">Sensoory Android</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="window.Sensoory.toggleTheme()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-3.5 h-3.5"></i>
+                <span>${state.theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.toggleHaptics()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Haptics: ${areHapticsEnabled() ? 'On' : 'Off'}</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Device Storage</span>
+              </button>
+              <a href="/guidelines/" onclick="window.Sensoory.handleLink(event, 'guidelines')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Guidelines</a>
+              <a href="/contact/" onclick="window.Sensoory.handleLink(event, 'contact')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Help &amp; Contact</a>
+            </div>
+          </section>
+      `;
+    }
+
     // P1.2, P1.3, P1.4, P2.4, Complete Member Profile (Favourite Four + 10 Real Tabs + Diary + Stats)
     function renderProfileView() {
       const signedIn = isSignedInMember();
@@ -10968,6 +11032,7 @@
                 <button onclick="window.Sensoory.openAuthModal('signin')" class="px-6 py-3 rounded-xl bg-[#222222] text-white font-semibold text-sm">Sign In</button>
               </div>
             </div>
+            ${renderNativeAppSettingsCard()}
           </div>
         `;
       }
@@ -11400,6 +11465,8 @@
               `}
             `}
           </section>
+
+          ${renderNativeAppSettingsCard()}
         </div>
       `;
     }
@@ -11780,8 +11847,17 @@
           break;
       }
 
+      const offlineBannerHtml = state.isOffline ? `
+        <div id="sensoory-offline-banner" role="status" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3">
+          <div class="px-3.5 py-2 rounded-2xl bg-[#FDF7DF] border border-[#F6D978] text-xs font-medium text-[#6A5308] flex items-center justify-between gap-2">
+            <span>Offline mode: browsing saved Sensoory content. Changes sync once back online.</span>
+          </div>
+        </div>
+      ` : '';
+
       appEl.innerHTML = `
         ${renderHeader()}
+        ${offlineBannerHtml}
         <main class="flex-1">${mainContent}</main>
         ${renderFooter()}
         ${renderMobileBottomNav()}
@@ -11790,6 +11866,7 @@
 
       renderGuestSaveBar();
       lucide.createIcons();
+      hideNativeSplash();
       if (state.route === 'blog-detail') {
         syncStoryAudioUi();
       }
@@ -12623,8 +12700,56 @@
         try { localStorage.setItem('sensoory_theme', nextTheme); } catch (e) {}
         const meta = document.getElementById('theme-color-meta');
         if (meta) meta.setAttribute('content', nextTheme === 'dark' ? '#141413' : '#FAF9F5');
+        syncNativeSystemBars(nextTheme === 'dark');
+        triggerHaptic('selection');
         render();
         showToast(nextTheme === 'dark' ? 'Dark mode enabled' : 'Light mode enabled');
+      },
+
+      toggleHaptics() {
+        const currentlyOn = areHapticsEnabled();
+        const nextVal = currentlyOn ? 'off' : 'on';
+        try { localStorage.setItem('sensoory_haptics', nextVal); } catch (e) {}
+        if (nextVal === 'on') triggerHaptic('light');
+        render();
+        showToast(nextVal === 'on' ? 'Haptic feedback enabled' : 'Haptic feedback muted');
+      },
+
+      async shareItem({ title = 'Sensoory', text = '', url = '' } = {}) {
+        const cleanUrl = url || window.location.href || 'https://sensoory.com/';
+        const res = await shareContent({ title, text, url: cleanUrl });
+        if (res.shared) {
+          showToast('Shared');
+          return res;
+        }
+        if (res.cancelled) return res;
+        await copyTextToClipboard(text ? `${text}\n${cleanUrl}` : cleanUrl);
+        showToast('Link copied to clipboard');
+        return { shared: false, copied: true, method: 'clipboard' };
+      },
+
+      async shareStoryBySlug(slug) {
+        const post = findStoryPostBySlug(slug);
+        const shareUrl = `https://sensoory.com/blog/${encodeURIComponent(slug || '')}/`;
+        return this.shareItem({
+          title: post?.title || 'Sensoory Story',
+          text: post?.description || post?.title || 'Read on Sensoory',
+          url: shareUrl
+        });
+      },
+
+      triggerHaptic,
+      getNativeAppInfo,
+
+      handleDeepLink(rawUrl) {
+        const internalTarget = parseSensooryDeepLink(rawUrl) || (typeof rawUrl === 'string' && rawUrl.startsWith('/') ? rawUrl : null);
+        if (!internalTarget) return false;
+        try {
+          window.history.pushState({}, '', internalTarget);
+        } catch (e) {}
+        applyRouteFromLocation(true);
+        trackSpaPageView();
+        return true;
       },
 
       async signOutUser() {
@@ -12652,11 +12777,51 @@
     async function bootSensoory() {
       if (bootInFlight || seedDataLoaded) return;
       bootInFlight = true;
+      state.isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      initNativeShellLifecycle({
+        hasOpenModal: () => {
+          const root = document.getElementById('modal-root');
+          return Boolean(root && root.innerHTML.trim());
+        },
+        closeModal,
+        hasOpenSearch: () => Boolean(state.searchFocused),
+        closeSearch: () => {
+          state.searchFocused = false;
+          const dd = document.getElementById('global-search-dropdown');
+          if (dd) dd.innerHTML = '';
+        },
+        getCurrentRoute: () => state.route,
+        goHome: () => navigate('home'),
+        onDeepLink: (internalPath) => window.Sensoory.handleDeepLink(internalPath),
+        onResume: () => {
+          state.isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (!firebaseReady && !state.isOffline) {
+            initFirebaseLifecycle().catch(() => {});
+          }
+          try {
+            window.dispatchEvent(new CustomEvent('sensoory:app-resume'));
+          } catch (e) {}
+        },
+        onPause: () => {
+          try {
+            window.dispatchEvent(new CustomEvent('sensoory:app-pause'));
+          } catch (e) {}
+        },
+        onConnectivityChange: (online) => {
+          state.isOffline = !online;
+          if (online && !firebaseReady) {
+            initFirebaseLifecycle().catch(() => {});
+          }
+          if (seedDataLoaded) render();
+        },
+        showToast
+      });
       try {
         await loadSeedData();
       } catch (err) {
         console.error('Sensoory data load failed:', err);
         renderDataLoadError(err);
+        hideNativeSplash();
         bootInFlight = false;
         return;
       }
@@ -12664,6 +12829,7 @@
       const existingBanner = document.getElementById('sensoory-data-retry-banner');
       if (existingBanner) existingBanner.remove();
       await initFirebaseLifecycle();
+      hideNativeSplash();
     }
 
     window.Sensoory.retryLoadData = bootSensoory;

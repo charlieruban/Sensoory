@@ -31,3 +31,9 @@ Sensoory bundles or compiles the following pinned open-source software and typef
 - **License:** MIT License
 - **Copyright:** Copyright (c) 2020 Evan Wallace
 - **Source:** https://github.com/evanw/esbuild
+
+## 7. Capacitor 8 & Official Plugins (`@capacitor/core`, `@capacitor/android`, `@capacitor/app`, `@capacitor/browser`, `@capacitor/haptics`, `@capacitor/share`, `@capacitor/splash-screen`, `@capacitor/status-bar`)
+- **License:** MIT License
+- **Copyright:** Copyright (c) 2017-present Drifty Co. (Ionic)
+- **Source:** https://github.com/ionic-team/capacitor
+
