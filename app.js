@@ -9059,9 +9059,9 @@
                 Appreciate life's little pleasures. Build your bank of positivity.
               </p>
               <div class="mt-7 p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#EAE8E1] shadow-sm space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
                   <p class="font-display font-bold text-sm sm:text-base text-[#222222]">How are you feeling today?</p>
-                  <span id="today-mood-saved" class="text-[11px] font-bold text-[#6A5308]">${(() => {
+                  <span id="today-mood-saved" class="text-[11px] font-bold text-[#6A5308] min-h-[18px] leading-[18px] block">${(() => {
                     try {
                       const cal = JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}');
                       const _d = new Date();
