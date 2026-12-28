@@ -133,12 +133,18 @@ header.sticky {
     padding-bottom: calc(5.25rem + var(--sab)) !important;
   }
 
+  nav[aria-label="Mobile navigation"],
   nav[aria-label="Mobile Navigation"] {
     display: flex !important;
     padding-top: 0.45rem !important;
     padding-bottom: calc(0.45rem + var(--sab)) !important;
     padding-left: max(0.5rem, var(--sal)) !important;
     padding-right: max(0.5rem, var(--sar)) !important;
+  }
+
+  /* Keep Story audio sticky controls clear of bottom nav + gesture bar */
+  #story-audio-sticky {
+    bottom: calc(4.75rem + var(--sab)) !important;
   }
 
   /* Keep Soundscapes pill and Toasts clear of the bottom nav + gesture bar */

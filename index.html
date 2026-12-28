@@ -36,8 +36,8 @@
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Local Pinned SVG Icons (offline-first, replaces unpkg lucide@latest) -->
+  <script src="/icons.js"></script>
 
   <!-- Favicons -->
   <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -79,9 +79,18 @@
   <link rel="stylesheet" href="/app.css" />
   <link rel="manifest" href="/manifest.json" />
   <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js');
-    }
+    (function registerWebServiceWorker() {
+      try {
+        const isNativeCapacitor = Boolean(
+          window.Capacitor &&
+          typeof window.Capacitor.isNativePlatform === 'function' &&
+          window.Capacitor.isNativePlatform()
+        );
+        if (!isNativeCapacitor && 'serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/sw.js');
+        }
+      } catch (e) {}
+    })();
   </script>
   <link rel="stylesheet" href="/mobile-adaptive.css" />
   <link rel="preload" as="fetch" href="/data/experiences.json" crossorigin="anonymous" data-sensoory-dataset="experiences" />

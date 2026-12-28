@@ -126,14 +126,70 @@
   // =========================================================================
   // 4. AMBIENT SOUNDSCAPE ENGINE (MP3 + PROCEDURAL FALLBACK)
   // =========================================================================
+  const SOUND_CACHE_NAME = 'sensoory-soundscapes-v1';
+  const REMOTE_SOUND_ORIGIN = 'https://sensoory.com';
   let activeSoundId = null;
   let isPlaying = false;
   let htmlAudio = null;
+  let activeObjectUrl = null;
+  let soundPlayToken = 0;
   let synthNode = null;
   let synthGain = null;
   let usingFallback = false;
 
+  function isNativeCapacitorRuntime() {
+    try {
+      return Boolean(
+        typeof window !== 'undefined' &&
+        window.Capacitor &&
+        typeof window.Capacitor.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform()
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function resolveSoundUrl(sc) {
+    if (!sc || !sc.file) return '';
+    if (isNativeCapacitorRuntime() && sc.file.startsWith('/')) {
+      return `${REMOTE_SOUND_ORIGIN}${sc.file}`;
+    }
+    return sc.file;
+  }
+
+  async function resolveCachedSoundSrc(url) {
+    if (typeof caches === 'undefined' || !url) return { src: url, isObjectUrl: false };
+    try {
+      const cache = await caches.open(SOUND_CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached && cached.ok) {
+        const blob = await cached.blob();
+        return { src: URL.createObjectURL(blob), isObjectUrl: true };
+      }
+      // Cache in background on first stream when online without blocking audio start
+      if (typeof fetch === 'function' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        fetch(url, { mode: 'cors' })
+          .then((res) => {
+            if (res && res.ok && res.status === 200) {
+              cache.put(url, res.clone()).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (e) {}
+    return { src: url, isObjectUrl: false };
+  }
+
+  function revokeActiveObjectUrl() {
+    if (activeObjectUrl) {
+      try { URL.revokeObjectURL(activeObjectUrl); } catch (e) {}
+      activeObjectUrl = null;
+    }
+  }
+
   function stopAmbient() {
+    soundPlayToken += 1;
     if (htmlAudio) {
       try {
         htmlAudio.pause();
@@ -141,6 +197,7 @@
       } catch (e) {}
       htmlAudio = null;
     }
+    revokeActiveObjectUrl();
     if (synthNode) {
       try {
         synthNode.stop();
@@ -204,7 +261,7 @@
     updatePlayerUI();
   }
 
-  function playSoundscape(soundId) {
+  async function playSoundscape(soundId) {
     const sc = SOUNDSCAPES.find((s) => s.id === soundId);
     if (!sc) return;
 
@@ -216,22 +273,39 @@
     }
 
     stopAmbient();
+    const myToken = soundPlayToken;
     activeSoundId = soundId;
     vibrate(14);
 
-    // Try bundled high-quality MP3 first; fall back smoothly to gentle ambient synth if MP3 isn't uploaded yet
-    const audio = new Audio(sc.file);
+    // Play from local Cache Storage if saved, otherwise stream on demand and cache; fall back to ambient synth offline
+    const targetUrl = resolveSoundUrl(sc);
+    const resolved = await resolveCachedSoundSrc(targetUrl);
+    if (myToken !== soundPlayToken) {
+      if (resolved.isObjectUrl) {
+        try { URL.revokeObjectURL(resolved.src); } catch (e) {}
+      }
+      return;
+    }
+
+    if (resolved.isObjectUrl) {
+      activeObjectUrl = resolved.src;
+    }
+
+    const audio = new Audio(resolved.src);
     audio.loop = true;
     audio.volume = prefs.volume;
     htmlAudio = audio;
 
     audio.play().then(() => {
+      if (myToken !== soundPlayToken) return;
       isPlaying = true;
       usingFallback = false;
       updatePlayerUI();
     }).catch(() => {
+      if (myToken !== soundPlayToken) return;
       if (htmlAudio === audio) {
         htmlAudio = null;
+        revokeActiveObjectUrl();
         startProceduralFallback(sc);
       }
     });

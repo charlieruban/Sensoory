@@ -22,17 +22,19 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Bundle web files and offline assets into www/
+      - name: Bundle web files and lightweight offline assets into www/
         run: |
-          mkdir -p www
-          for f in index.html app.css app.js manifest.json sw.js icon-512.png favicon.ico favicon-48.png favicon-96.png favicon-192.png favicon-512.png apple-touch-icon.png sensory-engine.js mobile-adaptive.css; do
+          mkdir -p www www/banners
+          for f in index.html app.css app.js icons.js manifest.json sw.js icon-512.png favicon.ico favicon-48.png favicon-96.png favicon-192.png favicon-512.png apple-touch-icon.png sensory-engine.js mobile-adaptive.css; do
             if [ -f "$f" ]; then cp "$f" www/; fi
           done
-          if [ -d "assets" ]; then cp -r assets www/; fi
-          if [ -d "banners" ]; then cp -r banners www/; fi
+          # Exclude 32.5 MB MP3 soundscapes (streamed & cached on demand from sensoory.com with procedural offline fallback)
+          if [ -d "banners" ]; then
+            cp banners/*-mobile.webp www/banners/ 2>/dev/null || true
+          fi
           if [ -d "data" ]; then cp -r data www/; fi
-          echo "Bundled web files:"
-          du -sh www/*
+          echo "Bundled Android www/ files:"
+          du -sh www www/*
 
       - name: Initialize Capacitor 8 Android shell with adaptive SystemBars
         run: |

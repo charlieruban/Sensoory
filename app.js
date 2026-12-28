@@ -1,33 +1,35 @@
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
-    import {
-      getAuth,
-      setPersistence,
-      browserLocalPersistence,
-      signInAnonymously,
-      signInWithCustomToken,
-      onAuthStateChanged,
-      createUserWithEmailAndPassword,
-      signInWithEmailAndPassword,
-      sendPasswordResetEmail,
-      signOut,
-      updateProfile
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import {
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      addDoc,
-      updateDoc,
-      deleteDoc,
-      onSnapshot,
-      collection,
-      getDocs
-    } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION, OFFLINE-SAFE LOADER & STRICT PATH HELPERS
+    // =========================================================================
+    const FIREBASE_SDK_VERSION = '11.6.1';
+    const FIREBASE_CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
 
-    // =========================================================================
-    // 1. FIREBASE CONFIGURATION & STRICT PATH HELPERS
-    // =========================================================================
+    let initializeApp = null;
+    let getAuth = null;
+    let setPersistence = null;
+    let browserLocalPersistence = null;
+    let signInAnonymously = null;
+    let signInWithCustomToken = null;
+    let onAuthStateChanged = null;
+    let createUserWithEmailAndPassword = null;
+    let signInWithEmailAndPassword = null;
+    let sendPasswordResetEmail = null;
+    let signOut = null;
+    let updateProfile = null;
+    let initializeFirestore = null;
+    let persistentLocalCache = null;
+    let persistentMultipleTabManager = null;
+    let getFirestore = null;
+    let doc = null;
+    let getDoc = null;
+    let setDoc = null;
+    let addDoc = null;
+    let updateDoc = null;
+    let deleteDoc = null;
+    let onSnapshot = null;
+    let collection = null;
+    let getDocs = null;
+
     const firebaseConfig = {
       apiKey: "AIzaSyCX4su8QHA7qop5Kyrx93nfpldHCh5rEQ8",
       authDomain: "sensoory-95265.firebaseapp.com",
@@ -46,16 +48,81 @@
     let auth = null;
     let db = null;
     let firebaseReady = false;
+    let firebaseOfflineMode = false;
+    let firebasePersistenceEnabled = false;
+    let firebaseLoadPromise = null;
+    let firebaseLifecycleConnected = false;
 
-    try {
-      if (firebaseConfig && firebaseConfig.apiKey) {
-        app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
-        firebaseReady = true;
-      }
-    } catch (err) {
-      console.error('Firebase initialization error:', err);
+    async function loadFirebaseSdk() {
+      if (firebaseReady) return true;
+      if (firebaseLoadPromise) return firebaseLoadPromise;
+
+      firebaseLoadPromise = (async () => {
+        if (!firebaseConfig || !firebaseConfig.apiKey) return false;
+        try {
+          const [appMod, authMod, fsMod] = await Promise.all([
+            import(`${FIREBASE_CDN_BASE}/firebase-app.js`),
+            import(`${FIREBASE_CDN_BASE}/firebase-auth.js`),
+            import(`${FIREBASE_CDN_BASE}/firebase-firestore.js`)
+          ]);
+
+          initializeApp = appMod.initializeApp;
+          getAuth = authMod.getAuth;
+          setPersistence = authMod.setPersistence;
+          browserLocalPersistence = authMod.browserLocalPersistence;
+          signInAnonymously = authMod.signInAnonymously;
+          signInWithCustomToken = authMod.signInWithCustomToken;
+          onAuthStateChanged = authMod.onAuthStateChanged;
+          createUserWithEmailAndPassword = authMod.createUserWithEmailAndPassword;
+          signInWithEmailAndPassword = authMod.signInWithEmailAndPassword;
+          sendPasswordResetEmail = authMod.sendPasswordResetEmail;
+          signOut = authMod.signOut;
+          updateProfile = authMod.updateProfile;
+
+          initializeFirestore = fsMod.initializeFirestore;
+          persistentLocalCache = fsMod.persistentLocalCache;
+          persistentMultipleTabManager = fsMod.persistentMultipleTabManager;
+          getFirestore = fsMod.getFirestore;
+          doc = fsMod.doc;
+          getDoc = fsMod.getDoc;
+          setDoc = fsMod.setDoc;
+          addDoc = fsMod.addDoc;
+          updateDoc = fsMod.updateDoc;
+          deleteDoc = fsMod.deleteDoc;
+          onSnapshot = fsMod.onSnapshot;
+          collection = fsMod.collection;
+          getDocs = fsMod.getDocs;
+
+          app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          try {
+            if (typeof initializeFirestore === 'function' && typeof persistentLocalCache === 'function') {
+              const cacheCfg = typeof persistentMultipleTabManager === 'function'
+                ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+                : persistentLocalCache();
+              db = initializeFirestore(app, { localCache: cacheCfg });
+              firebasePersistenceEnabled = true;
+            } else {
+              db = getFirestore(app);
+            }
+          } catch (persistDbErr) {
+            db = getFirestore(app);
+            firebasePersistenceEnabled = false;
+          }
+          firebaseReady = true;
+          firebaseOfflineMode = false;
+          return true;
+        } catch (err) {
+          firebaseReady = false;
+          firebaseOfflineMode = true;
+          console.warn('Sensoory running in offline mode (Firebase unavailable):', err && err.message ? err.message : err);
+          return false;
+        } finally {
+          firebaseLoadPromise = null;
+        }
+      })();
+
+      return firebaseLoadPromise;
     }
 
     const pubCol = (colName) => collection(db, 'artifacts', appId, 'public', 'data', colName);
@@ -2129,15 +2196,31 @@
 
     }
 
+    let onlineReconnectBound = false;
+
     async function initFirebaseLifecycle() {
       applyRouteFromLocation(false);
       hydrateLocalMedia();
       render();
+      await connectFirebaseSession();
+    }
 
-      if (!firebaseReady) {
+    async function connectFirebaseSession() {
+      if (firebaseLifecycleConnected) return;
+      const loaded = await loadFirebaseSdk();
+      if (!loaded || !firebaseReady) {
         state.authReady = true;
+        if (!onlineReconnectBound && typeof window !== 'undefined') {
+          onlineReconnectBound = true;
+          window.addEventListener('online', () => {
+            if (!firebaseLifecycleConnected) {
+              connectFirebaseSession();
+            }
+          });
+        }
         return;
       }
+      firebaseLifecycleConnected = true;
 
       try {
         await setPersistence(auth, browserLocalPersistence);
@@ -11481,6 +11564,15 @@
           voiceName: storyAudio.preferredVoice ? storyAudio.preferredVoice.name : null,
           voiceLang: storyAudio.preferredVoice ? storyAudio.preferredVoice.lang : null,
           supported: isSpeechSynthesisSupported()
+        };
+      },
+      getRuntimeDiagnostics() {
+        return {
+          firebaseReady,
+          firebaseOfflineMode,
+          firebasePersistenceEnabled,
+          seedDataLoaded,
+          localIcons: Boolean(window.lucide && window.lucide.__sensooryLocal)
         };
       },
       openHowItWorks() {
