@@ -231,3 +231,59 @@ html.dark .hero-mood-overlay {
     transition: none !important;
   }
 }
+
+/* =========================================================================
+   STORY AUDIO PLAYER (active narration highlight & compact sticky bar)
+   ========================================================================= */
+.story-audio-reading {
+  background-color: #FDF7DF;
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 6px #FDF7DF, -3px 0 0 6px #E6C04D;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.story-audio-reading-box {
+  box-shadow: 0 0 0 2px #E6C04D;
+  transition: box-shadow 0.2s ease;
+}
+html.dark .story-audio-reading {
+  background-color: #2C281B;
+  box-shadow: 0 0 0 6px #2C281B, -3px 0 0 6px #F6D978;
+}
+html.dark .story-audio-reading-box {
+  box-shadow: 0 0 0 2px rgba(246, 217, 120, 0.65);
+}
+.story-audio-progress-fill {
+  background-color: #C8A128;
+  transition: width 0.25s ease;
+}
+html.dark .story-audio-progress-fill {
+  background-color: #F6D978;
+}
+.story-audio-sticky {
+  position: fixed;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 4.75rem;
+  z-index: 45;
+}
+@media (min-width: 768px) {
+  .story-audio-sticky {
+    left: 50%;
+    right: auto;
+    bottom: 1.25rem;
+    width: 100%;
+    max-width: 36rem;
+    transform: translateX(-50%);
+  }
+}
+.story-audio-sticky.hidden {
+  display: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-audio-reading,
+  .story-audio-reading-box,
+  .story-audio-progress-fill {
+    transition: none !important;
+  }
+}
+
