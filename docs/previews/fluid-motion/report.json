@@ -1,0 +1,209 @@
+{
+  "audit": {
+    "htmlFiles": 843,
+    "motionCssRawBytes": 14508,
+    "motionCssGzipBytes": 3268,
+    "sitemapUrls": 51,
+    "sitemapNonTrailing": 0,
+    "gaWrong": 0,
+    "gtm": 0,
+    "noindex": 0,
+    "cdnLeaks": 0,
+    "missingMotionLink": 0,
+    "swPrecachesMotion": true
+  },
+  "widths": {
+    "360": {
+      "viewportWidth": 360,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 6131
+    },
+    "390": {
+      "viewportWidth": 390,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 6131
+    },
+    "430": {
+      "viewportWidth": 430,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 6131
+    },
+    "768": {
+      "viewportWidth": 768,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 6168
+    },
+    "1440": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 6168
+    }
+  },
+  "transitions": {
+    "backButton": {
+      "path": "/experiences/",
+      "h1": "All Life Experiences",
+      "vtStuck": false
+    },
+    "profile": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 234
+    },
+    "discover": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "none",
+      "mainTextLen": 647
+    },
+    "lists": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "cardBlur": "blur(8px) saturate(1.25)",
+      "mainTextLen": 11251
+    },
+    "rapidSwitch": {
+      "path": "/calendar/",
+      "vtStuck": false,
+      "diag": {
+        "supportsViewTransitions": true,
+        "lastTransitionType": "view-transition",
+        "lastTransitionMs": 380,
+        "transitionCount": 11,
+        "lastMoodAnimId": "calm",
+        "lastStarPop": 4.5,
+        "reducedMotion": false,
+        "reducedTransparency": false
+      }
+    }
+  },
+  "microInteractions": {
+    "mobilePlusSheet": {
+      "visible": true,
+      "animName": "sensoorySheetSlideUp",
+      "overflow": false
+    },
+    "feelingChipDesktop": {
+      "ariaPressed": "true",
+      "hasRipple": true,
+      "hasEmojiPop": true,
+      "hasSvgCheck": true,
+      "savedMsgAnim": true,
+      "savedText": "Saved privately: \ud83d\ude0a Happy",
+      "previewPopped": true,
+      "top": 379.78125,
+      "height": 64,
+      "diag": {
+        "supportsViewTransitions": true,
+        "lastTransitionType": "none",
+        "lastTransitionMs": 0,
+        "transitionCount": 0,
+        "lastMoodAnimId": "happy",
+        "lastStarPop": 0,
+        "reducedMotion": false,
+        "reducedTransparency": false
+      }
+    },
+    "searchDropdown": {
+      "visible": true,
+      "animName": "sensooryDropdownIn"
+    },
+    "signinModalDesktop": {
+      "visible": true,
+      "animName": "sensooryDialogFadeScale",
+      "overflow": false
+    },
+    "guidedStars": {
+      "lastStarPop": 5,
+      "poppedCount": 5
+    },
+    "detailStarRating": {
+      "lastStarPop": 4.5,
+      "activePopped": true,
+      "overflow": false
+    },
+    "calendarDaySave": {
+      "hasRipple": true,
+      "hasPop": true,
+      "savedDayPop": true
+    }
+  },
+  "accessibility": {
+    "reducedMotion": {
+      "reducedMotion": true,
+      "lastTransitionType": "reduced-motion",
+      "rippleSkipped": true,
+      "hiddenSections": 0
+    },
+    "reducedTransparency": {
+      "afterDisplay": "none",
+      "headerBlur": "none"
+    }
+  },
+  "captures": [
+    "motion-mobile-chip-390.png",
+    "motion-mobile-plus-390.png",
+    "fluid-motion-mobile-390.gif",
+    "motion-desktop-home-1440.png",
+    "motion-experiences-1440.png",
+    "motion-detail-stars-1440.png",
+    "motion-calendar-1440.png",
+    "fluid-motion-desktop.gif"
+  ],
+  "errors": [],
+  "forbiddenRequests": []
+}
