@@ -1,0 +1,14 @@
+node_modules/
+dist/
+www/
+.build-assets/
+*.apk
+*.aab
+*.ipa
+.DS_Store
+__pycache__/
+*.pyc
+ci-screenshots/
+ci-*.json
+
+

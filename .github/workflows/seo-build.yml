@@ -22,13 +22,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: '22'
+          cache: 'npm'
 
-      - name: Prerender all public pages & generate sitemap.xml
-        run: node generate-seo.mjs
+      - name: Install pinned build dependencies
+        run: npm ci
+
+      - name: Compile Tailwind CSS, bundle Firebase 11.6.1, self-host fonts & prerender SEO pages
+        run: npm run build:web
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
