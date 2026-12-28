@@ -26,7 +26,17 @@ jobs:
           python3 -m playwright install chromium
 
       - name: Verify live sensoory.com (Phase 1B deployment)
-        run: python3 tests/live-verify.spec.py
+        env:
+          LIVE_VERIFY_REPORT_JSON: ci-live-verify.json
+        run: |
+          set -o pipefail
+          if ! python3 tests/live-verify.spec.py 2>&1 | tee ci-live.log; then
+            TAIL_MSG=$(tail -n 20 ci-live.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=LiveVerifyFailed::${TAIL_MSG}"
+            exit 1
+          fi
+          SUMMARY=$(python3 -c 'import json; d=json.load(open("ci-live-verify.json")); print("OK sitemap=", d["http"]["sitemapCount"], "gaScript=", d["http"]["gaScriptCount"], "homeBytes=", d["http"]["homeBytes"], "sw=", d["browser"]["checks"]["serviceWorker"].get("activeKey"), "forbidden=", len(d["browser"]["forbiddenRequests"]), "jsErr=", len(d["browser"]["jsErrors"]), "assets=", list(d["browser"]["loadedLocalAssets"].keys()), "darkBg=", d["browser"]["checks"]["darkModeBg"])')
+          echo "::notice title=Phase1BLiveVerified::${SUMMARY}"
 
       - name: Bootstrap committed Capacitor 8 Android project and pinned package-lock.json
         if: ${{ !hashFiles('android/gradlew') }}
