@@ -49,6 +49,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode resolvedVersionCode
         versionName resolvedVersionName
+        def otaPubKey = (System.getenv('OTA_SIGNING_PUBLIC_KEY') ?: '').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n')
+        buildConfigField "String", "OTA_PUBLIC_KEY_PEM", "\"${otaPubKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'

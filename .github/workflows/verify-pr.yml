@@ -31,8 +31,10 @@ jobs:
       - name: Install pinned build dependencies via npm ci
         run: npm ci
 
-      - name: Compile web assets & build SEO dist/
-        run: npm run build:web
+      - name: Compile web assets, build SEO dist/ & package Android OTA bundle
+        run: |
+          npm run build:web
+          npm run build:ota
 
       - name: Install Python Playwright Chromium
         run: |
@@ -80,6 +82,17 @@ jobs:
           if ! python3 tests/phase2b-glass-ux.spec.py 2>&1 | tee ci-phase2b.log; then
             TAIL_MSG=$(tail -n 15 ci-phase2b.log | tr '\n' ' ' | sed 's/%/%25/g')
             echo "::error title=Phase2BGlassFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
+      - name: Run Phase 3 OTA packaging, ECDSA signing & v1->v2 propagation suite
+        env:
+          PHASE3_REPORT_JSON: ci-phase3-report.json
+        run: |
+          set -o pipefail
+          if ! python3 tests/phase3-ota.spec.py 2>&1 | tee ci-phase3.log; then
+            TAIL_MSG=$(tail -n 15 ci-phase3.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=Phase3OtaFailed::${TAIL_MSG}"
             exit 1
           fi
 
@@ -133,6 +146,7 @@ jobs:
             ci-cache-report.json
             ci-phase2a-report.json
             ci-phase2b-report.json
+            ci-phase3-report.json
 
       - name: Upload Android PR APK
         uses: actions/upload-artifact@v4
@@ -151,6 +165,7 @@ jobs:
           cache = json.load(open('ci-cache-report.json'))
           p2a = json.load(open('ci-phase2a-report.json'))
           p2b = json.load(open('ci-phase2b-report.json'))
+          p3 = json.load(open('ci-phase3-report.json'))
           www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
           apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
           rel_b = int(os.environ.get('ANDROID_RELEASE_APK_BYTES', '0'))
@@ -165,7 +180,8 @@ jobs:
               f"- **Cache-Safety Suite:** {len(cache['passed'])}/8 passed, errors: {len(cache['errors'])}",
               f"- **Phase 2A Native Shell Suite:** passed (assetLinks={p2a['assetLinks']['packageName']}, splashHidden={p2a['checks']['coldStart']['splashHidden']}, darkBarSync={p2a['checks']['darkBarSync']['isDark']}, shares={len(p2a['checks']['nativeShareStory'])}, haptics={len(p2a['checks']['hapticsAfterRating'])}, externalBrowser={len(p2a['checks']['externalBrowser'])}, backPriority=OK, offlineBanner=OK)",
               f"- **Phase 2B Glass & Fluid UX Suite:** passed (floatingNavBlur=OK, zeroCardBlur={p2b['checks']['glassMetrics390']['cardBlur']=='none'}, scrollRestoredY={p2b['checks']['scrollRestoration']['restoredScrollY']}, reducedTransparency={p2b['checks']['reducedTransparencyNavBlur']=='none'}, desktopNonRegression=OK, screenshots={len(p2b['screenshots'])})",
-              f"- **Android Gradle Build:** `testDebugUnitTest` + `assembleDebug` + `assembleRelease` PASSED",
+              f"- **Phase 3 OTA Suite:** passed (bundleVersion={p3['packaging']['bundleVersion']}, zipBytes={p3['packaging']['zipBytes']} ({p3['packaging']['zipBytes']/1048576:.2f} MiB), ecdsaValid={p3['packaging']['ecdsaRoundTrip']['validSig']}, tamperedRejected={p3['packaging']['ecdsaRoundTrip']['tamperedRejected']}, v1ToV2Propagation=OK, rateLimited=OK, channels=production+internal)",
+              f"- **Android Gradle Build:** `testDebugUnitTest` (incl. `SensooryOtaCoreTest`) + `assembleDebug` + `assembleRelease` PASSED",
               "",
               "| Asset | Raw Bytes | Gzip Bytes |",
               "| :--- | ---: | ---: |",
@@ -177,6 +193,7 @@ jobs:
               f"| `app.js` (bundled + minified) | {sz['appJsMinified']['raw']} | {sz['appJsMinified']['gzip']} |",
               f"| `vendor/firebase.bundle.js` | {sz['firebaseBundleJs']['raw']} | {sz['firebaseBundleJs']['gzip']} |",
               f"| Self-hosted WOFF2 fonts ({sz['fontsWoff2Count']} files) | {sz['fontsWoff2RawTotal']} | {sz['fontsWoff2RawTotal']} (WOFF2) |",
+              f"| **Android OTA Bundle (`.zip`)** | **{p3['packaging']['zipBytes']}** ({p3['packaging']['zipBytes']/1048576:.2f} MiB) | Compressed ZIP |",
               f"| **Android `www/` total** | **{www_b}** ({www_b/1048576:.2f} MiB) | N/A |",
               f"| **Android Debug APK** | **{apk_b}** ({apk_b/1048576:.2f} MiB) | N/A |",
               f"| **Android Release APK (R8 shrunk)** | **{rel_b}** ({rel_b/1048576:.2f} MiB) | N/A |",
