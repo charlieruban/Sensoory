@@ -6,3 +6,6 @@ www/
 *.aab
 *.ipa
 .DS_Store
+__pycache__/
+*.pyc
+

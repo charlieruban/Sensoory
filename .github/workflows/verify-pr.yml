@@ -13,33 +13,7 @@ permissions:
   pull-requests: write
 
 jobs:
-  lockfile:
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && hashFiles('package-lock.json') == ''
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout feature branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
-      - name: Generate pinned package-lock.json
-        run: npm install --package-lock-only
-
-      - name: Commit package-lock.json to feature branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "Add pinned package-lock.json generated via npm"
-          git push origin HEAD:${{ github.ref_name }}
-
   verify:
-    if: hashFiles('package-lock.json') != ''
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -49,7 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -57,7 +30,19 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install pinned build dependencies
+      - name: Generate and commit pinned package-lock.json if absent on feature branch
+        if: github.event_name == 'push' && github.ref != 'refs/heads/main'
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "Add pinned package-lock.json generated via npm"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+      - name: Install pinned build dependencies via npm ci
         run: npm ci
 
       - name: Compile web assets & build SEO dist/
