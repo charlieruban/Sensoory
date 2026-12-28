@@ -3347,6 +3347,8 @@
           }
         };
         const safetyTimer = setTimeout(clearVtClass, 380);
+        if (vt.ready && typeof vt.ready.catch === 'function') vt.ready.catch(() => {});
+        if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') vt.updateCallbackDone.catch(() => {});
         vt.finished
           .catch(() => {})
           .finally(() => {
