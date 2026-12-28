@@ -306,7 +306,7 @@ async function main() {
   ensureDir(DIST_DIR);
 
   // Copy static assets that exist in repo root (keeps CNAME, manifest, css, js, data/, icons, banners, assets intact)
-  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
+  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'tests', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
   for (const entry of fs.readdirSync('.')) {
     if (skipEntries.has(entry)) continue;
     const srcPath = path.resolve(entry);
