@@ -1842,7 +1842,7 @@
       const accent = type === 'error'
         ? 'border-red-300 bg-red-50 text-red-900'
         : 'border-[#EAE8E1] bg-[#222222] text-[#FAF9F5]';
-      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-float text-sm font-medium transition-all duration-300 ${accent}`;
+      toast.className = `sensoory-toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-float text-sm font-medium transition-all duration-300 ${accent}`;
       toast.innerHTML = `
         <span class="w-2 h-2 rounded-full ${type === 'error' ? 'bg-red-500' : 'bg-[#F6D978]'}"></span>
         <span>${escapeHtml(message)}</span>
@@ -1850,8 +1850,8 @@
       container.appendChild(toast);
       setTimeout(() => {
         toast.style.opacity = '0';
-        toast.style.transform = 'translateY(6px)';
-        setTimeout(() => toast.remove(), 280);
+        toast.style.transform = 'translate3d(0, 6px, 0)';
+        setTimeout(() => toast.remove(), 260);
       }, 3200);
     }
 
@@ -2734,6 +2734,9 @@
         saveGuestStore(state.guestActions);
         triggerHaptic(val >= 4.5 ? 'success' : 'medium');
         render();
+        const guestStarBtn = document.querySelector(`[data-rating-step="${val}"]`);
+        if (guestStarBtn) replayMotionClass(guestStarBtn, 'sensoory-star-pop', 380);
+        motionDiagnostics.lastStarPop = val;
         showToast(`Rated ${val.toFixed(1)}★, sign up anytime to save your taste profile!`);
         return;
       }
@@ -2764,6 +2767,9 @@
       state.userExperiences[ratingDocId] = uePayload;
       triggerHaptic(val >= 4.5 ? 'success' : 'medium');
       render();
+      const memberStarBtn = document.querySelector(`[data-rating-step="${val}"]`);
+      if (memberStarBtn) replayMotionClass(memberStarBtn, 'sensoory-star-pop', 380);
+      motionDiagnostics.lastStarPop = val;
       showToast(`Rated ${val.toFixed(1)} / 5.0 ★`);
 
       if (firebaseReady) {
@@ -3182,6 +3188,183 @@
       }
     }
 
+    // =========================================================================
+    // FLUID MOTION HELPERS (View Transitions API + Graceful FLIP Fallback)
+    // =========================================================================
+    let activeViewTransition = null;
+    let activeRevealObserver = null;
+    const motionDiagnostics = {
+      supportsViewTransitions: typeof document !== 'undefined' && typeof document.startViewTransition === 'function',
+      lastTransitionType: 'none',
+      lastTransitionMs: 0,
+      transitionCount: 0,
+      lastMoodAnimId: '',
+      lastStarPop: 0,
+    };
+
+    function prefersReducedMotion() {
+      try {
+        return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function replayMotionClass(el, cls, cleanupMs = 460) {
+      if (!el || prefersReducedMotion()) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+      if (el._sensooryAnimTimers && el._sensooryAnimTimers[cls]) {
+        clearTimeout(el._sensooryAnimTimers[cls]);
+      }
+      el._sensooryAnimTimers = el._sensooryAnimTimers || {};
+      el._sensooryAnimTimers[cls] = setTimeout(() => {
+        el.classList.remove(cls);
+      }, cleanupMs);
+    }
+
+    function captureActiveNavRects() {
+      const rects = {};
+      try {
+        const desktopActive = document.querySelector('header nav a[aria-current="page"]');
+        if (desktopActive) {
+          const r = desktopActive.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) rects.desktop = { left: r.left, width: r.width };
+        }
+        const mobileActive = document.querySelector('nav[aria-label="Mobile navigation"] a[aria-current="page"]');
+        if (mobileActive) {
+          const r = mobileActive.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) rects.mobile = { left: r.left, width: r.width };
+        }
+      } catch (e) {}
+      return rects;
+    }
+
+    function animateNavPillFlip(prevRects) {
+      if (!prevRects || prefersReducedMotion()) return;
+      const pairs = [
+        ['desktop', 'header nav a[aria-current="page"]'],
+        ['mobile', 'nav[aria-label="Mobile navigation"] a[aria-current="page"]']
+      ];
+      pairs.forEach(([key, selector]) => {
+        const prev = prevRects[key];
+        if (!prev) return;
+        const nextEl = document.querySelector(selector);
+        if (!nextEl) return;
+        const nextRect = nextEl.getBoundingClientRect();
+        if (nextRect.width <= 0 || nextRect.height <= 0) return;
+        const dx = prev.left - nextRect.left;
+        if (Math.abs(dx) < 2) return;
+        const sx = Math.max(0.75, Math.min(1.35, prev.width / nextRect.width));
+        nextEl.style.transition = 'none';
+        nextEl.style.transform = `translate3d(${dx.toFixed(1)}px, 0, 0) scaleX(${sx.toFixed(3)})`;
+        void nextEl.offsetWidth;
+        nextEl.classList.add('sensoory-nav-flip');
+        nextEl.style.transition = '';
+        nextEl.style.transform = 'translate3d(0, 0, 0) scaleX(1)';
+        setTimeout(() => {
+          nextEl.classList.remove('sensoory-nav-flip');
+          nextEl.style.transform = '';
+        }, 320);
+      });
+    }
+
+    function initScrollReveal() {
+      if (activeRevealObserver) {
+        try { activeRevealObserver.disconnect(); } catch (e) {}
+        activeRevealObserver = null;
+      }
+      if (prefersReducedMotion() || typeof IntersectionObserver !== 'function') return;
+      const sections = [...document.querySelectorAll('#app main section')];
+      if (sections.length < 2) return;
+      const viewportH = window.innerHeight || 800;
+      const belowFold = sections.filter((sec) => {
+        const rect = sec.getBoundingClientRect();
+        return rect.top > viewportH * 0.95;
+      });
+      if (belowFold.length === 0) return;
+
+      belowFold.forEach((sec) => sec.classList.add('sensoory-reveal-pending'));
+      const revealSection = (sec) => {
+        sec.classList.remove('sensoory-reveal-pending');
+        sec.classList.add('sensoory-reveal-visible');
+      };
+      activeRevealObserver = new IntersectionObserver((entries, obs) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            revealSection(entry.target);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.05, rootMargin: '0px 0px -20px 0px' });
+
+      belowFold.forEach((sec) => activeRevealObserver.observe(sec));
+      // Safety guarantee: never leave any section hidden even if observer does not fire
+      setTimeout(() => {
+        belowFold.forEach((sec) => {
+          if (sec.classList.contains('sensoory-reveal-pending') && sec.getBoundingClientRect().top < (window.innerHeight || 800) * 1.1) {
+            revealSection(sec);
+          }
+        });
+      }, 900);
+    }
+
+    function runWithRouteTransition(updateFn) {
+      const t0 = performance.now();
+      const prevRects = captureActiveNavRects();
+      const reduced = prefersReducedMotion();
+      const canUseVT = !reduced && typeof document !== 'undefined' && typeof document.startViewTransition === 'function';
+
+      if (activeViewTransition && typeof activeViewTransition.skipTransition === 'function') {
+        try { activeViewTransition.skipTransition(); } catch (e) {}
+        activeViewTransition = null;
+        document.documentElement.classList.remove('sensoory-vt-active');
+      }
+
+      if (!canUseVT) {
+        updateFn();
+        animateNavPillFlip(prevRects);
+        motionDiagnostics.lastTransitionType = reduced ? 'reduced-motion' : 'css-fallback';
+        motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
+        motionDiagnostics.transitionCount += 1;
+        return;
+      }
+
+      try {
+        document.documentElement.classList.add('sensoory-vt-active');
+        const vt = document.startViewTransition(() => {
+          updateFn();
+        });
+        activeViewTransition = vt;
+        motionDiagnostics.lastTransitionType = 'view-transition';
+        motionDiagnostics.transitionCount += 1;
+        const clearVtClass = () => {
+          if (activeViewTransition === vt) {
+            activeViewTransition = null;
+            document.documentElement.classList.remove('sensoory-vt-active');
+            motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
+          }
+        };
+        const safetyTimer = setTimeout(clearVtClass, 380);
+        if (vt.ready && typeof vt.ready.catch === 'function') vt.ready.catch(() => {});
+        if (vt.updateCallbackDone && typeof vt.updateCallbackDone.catch === 'function') vt.updateCallbackDone.catch(() => {});
+        vt.finished
+          .catch(() => {})
+          .finally(() => {
+            clearTimeout(safetyTimer);
+            clearVtClass();
+          });
+      } catch (e) {
+        document.documentElement.classList.remove('sensoory-vt-active');
+        updateFn();
+        animateNavPillFlip(prevRects);
+        motionDiagnostics.lastTransitionType = 'css-fallback';
+        motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
+        motionDiagnostics.transitionCount += 1;
+      }
+    }
+
     window.addEventListener('hashchange', () => {
       if (!seedDataLoaded) return;
       if (!isSyncingHash) applyRouteFromLocation(true);
@@ -3190,8 +3373,10 @@
       if (!seedDataLoaded) return;
       if (!isSyncingHash) {
         rememberCurrentScroll();
-        applyRouteFromLocation(true);
-        restoreScrollForRoute(state.route, false);
+        runWithRouteTransition(() => {
+          applyRouteFromLocation(true);
+          restoreScrollForRoute(state.route, false);
+        });
         trackSpaPageView();
       }
     });
@@ -3252,8 +3437,10 @@
         stopStoryAudio({ trackEvent: false, skipUiSync: true });
       }
       syncLocationHash(true);
-      render();
-      restoreScrollForRoute(targetRoute, resetsFilter || !SCROLL_PRESERVE_ROUTES.has(targetRoute));
+      runWithRouteTransition(() => {
+        render();
+        restoreScrollForRoute(targetRoute, resetsFilter || !SCROLL_PRESERVE_ROUTES.has(targetRoute));
+      });
       trackSpaPageView();
     }
 
@@ -4710,7 +4897,29 @@
         lucide.createIcons();
 
         root.querySelectorAll('[data-star]').forEach((btn) => {
-          btn.onclick = () => { pickedRating = Number(btn.dataset.star); saveGuestProgress(); renderStep(); };
+          btn.onclick = () => {
+            pickedRating = Number(btn.dataset.star);
+            saveGuestProgress();
+            motionDiagnostics.lastStarPop = pickedRating;
+            root.querySelectorAll('[data-star]').forEach((sBtn) => {
+              const sv = Number(sBtn.dataset.star);
+              const filled = pickedRating >= sv;
+              sBtn.classList.toggle('bg-[#F6D978]', filled);
+              sBtn.classList.toggle('border-[#C8A128]', filled);
+              sBtn.classList.toggle('text-[#222222]', filled);
+              sBtn.classList.toggle('bg-[#FAF9F5]', !filled);
+              sBtn.classList.toggle('border-[#EAE8E1]', !filled);
+              sBtn.classList.toggle('text-[#C4C0B2]', !filled);
+              if (filled && !prefersReducedMotion()) {
+                setTimeout(() => replayMotionClass(sBtn, 'sensoory-star-pop', 360), (sv - 1) * 32);
+              }
+            });
+            const statusP = btn.closest('.space-y-3')?.querySelector('p.text-xs');
+            if (statusP) {
+              statusP.textContent = `You gave it ${pickedRating} out of 5 stars.`;
+              replayMotionClass(statusP, 'sensoory-msg-enter', 280);
+            }
+          };
         });
         root.querySelectorAll('[data-fav-id]').forEach((btn) => {
           btn.onclick = () => {
@@ -7068,7 +7277,7 @@
         const linked = getLinkedExperiencesForDate(dk);
         const isToday = dk === todayKey;
         cells.push(`
-          <button type="button" onclick="window.Sensoory.openCalendarDayModal('${dk}')" class="h-14 sm:h-16 rounded-2xl border p-1.5 flex flex-col items-center justify-between transition active:scale-95 ${
+          <button type="button" data-cal-day="${dk}" onclick="window.Sensoory.openCalendarDayModal('${dk}')" class="h-14 sm:h-16 rounded-2xl border p-1.5 flex flex-col items-center justify-between transition active:scale-95 ${
             isToday
               ? 'bg-[#FDF7DF] border-[#222222] ring-1 ring-[#F6D978]'
               : entry
@@ -7076,7 +7285,7 @@
               : 'bg-[#FAF9F5]/70 border-transparent hover:border-[#EAE8E1]'
           }">
             <span class="text-[11px] font-semibold ${isToday ? 'text-[#222222]' : 'text-[#858585]'}">${day}</span>
-            <span class="text-lg leading-none" aria-hidden="true">${entry ? entry.emoji : ''}</span>
+            <span data-cal-emoji class="text-lg leading-none" aria-hidden="true">${entry ? entry.emoji : ''}</span>
             <span class="flex items-center gap-0.5 h-1.5">
               ${entry?.note ? '<span class="w-1.5 h-1.5 rounded-full bg-[#C8A128]" title="Has note"></span>' : ''}
               ${linked.length > 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-[#222222]" title="Linked experience"></span>' : ''}
@@ -7115,7 +7324,7 @@
               <button type="button" onclick="window.Sensoory.changeCalendarMonth(1)" class="px-3 py-2 rounded-xl border border-[#EAE8E1] hover:border-[#222222] text-xs font-semibold text-[#222222]" aria-label="Next month">Next →</button>
             </div>
 
-            <div class="grid grid-cols-7 gap-1.5 text-center">
+            <div class="grid grid-cols-7 gap-1.5 text-center sensoory-cal-grid-enter">
               ${dayLabels.map((d) => `<div class="text-[11px] font-bold text-[#858585] py-1">${d}</div>`).join('')}
               ${cells.join('')}
             </div>
@@ -7163,7 +7372,7 @@
 
       const draw = () => {
         root.innerHTML = `
-          <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#222222]/45 backdrop-blur-sm animate-view" onclick="if(event.target===this) window.Sensoory.closeModal()">
+          <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#222222]/45 backdrop-blur-sm" onclick="if(event.target===this) window.Sensoory.closeModal()">
             <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-lg w-full max-h-[90dvh] flex flex-col shadow-float border border-[#EAE8E1] overflow-hidden">
               <div class="flex items-center justify-between px-6 pt-5 pb-3 border-b border-[#EAE8E1] shrink-0">
                 <div>
@@ -7176,7 +7385,7 @@
                 <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
                   ${DAILY_FEELINGS.map((m) => {
                     const sel = pickedId === m.id;
-                    return `<button type="button" data-cal-mood="${m.id}" class="min-h-[60px] px-2 py-2 rounded-2xl border-2 text-xs font-semibold flex flex-col items-center justify-center gap-1 transition ${sel ? 'bg-[#F6D978] border-[#222222] text-[#222222]' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222] hover:border-[#222222]'}"><span class="text-lg leading-none">${m.emoji}</span><span class="leading-tight text-center">${m.label}</span></button>`;
+                    return `<button type="button" data-cal-mood="${m.id}" aria-pressed="${sel ? 'true' : 'false'}" class="relative min-h-[60px] px-2 py-2 rounded-2xl border-2 text-xs font-semibold flex flex-col items-center justify-center gap-1 transition ${sel ? 'bg-[#F6D978] border-[#222222] text-[#222222]' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222] hover:border-[#222222]'}"><span data-mood-check class="absolute top-1.5 right-1.5 text-[#222222] ${sel ? '' : 'hidden'}" aria-hidden="true"><svg viewBox="0 0 12 12" class="w-3 h-3 sensoory-check-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="sensoory-check-path" d="M2.2 6.3 4.8 8.9 9.8 3.4"></path></svg></span><span data-mood-emoji class="text-lg leading-none">${m.emoji}</span><span class="leading-tight text-center">${m.label}</span></button>`;
                   }).join('')}
                 </div>
                 <div>
@@ -7212,7 +7421,21 @@
             const ta = document.getElementById('cal-day-note');
             if (ta) noteVal = ta.value;
             pickedId = b.dataset.calMood;
-            draw();
+            root.querySelectorAll('[data-cal-mood]').forEach((chip) => {
+              const active = chip.dataset.calMood === pickedId;
+              chip.setAttribute('aria-pressed', active ? 'true' : 'false');
+              chip.classList.toggle('bg-[#F6D978]', active);
+              chip.classList.toggle('border-[#222222]', active);
+              chip.classList.toggle('bg-[#FAF9F5]', !active);
+              chip.classList.toggle('border-[#EAE8E1]', !active);
+              const chk = chip.querySelector('[data-mood-check]');
+              if (chk) chk.classList.toggle('hidden', !active);
+              if (active) {
+                replayMotionClass(chip, 'sensoory-mood-ripple', 460);
+                const em = chip.querySelector('[data-mood-emoji]');
+                if (em) replayMotionClass(em, 'sensoory-emoji-pop', 400);
+              }
+            });
           };
         });
         const clearBtn = document.getElementById('cal-clear-btn');
@@ -7238,6 +7461,8 @@
           persistMoodCalendarData(next);
           closeModal();
           render();
+          const calEmojiEl = document.querySelector(`[data-cal-day="${dateKey}"] [data-cal-emoji]`);
+          if (calEmojiEl) replayMotionClass(calEmojiEl, 'sensoory-emoji-pop', 420);
           showToast('Saved privately: ' + found.emoji + ' ' + found.label);
         };
       };
@@ -8841,9 +9066,9 @@
                 Appreciate life's little pleasures. Build your bank of positivity.
               </p>
               <div class="mt-7 p-4 sm:p-5 rounded-3xl bg-white/95 border border-[#EAE8E1] shadow-sm space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-2">
                   <p class="font-display font-bold text-sm sm:text-base text-[#222222]">How are you feeling today?</p>
-                  <span id="today-mood-saved" class="text-[11px] font-bold text-[#6A5308]">${(() => {
+                  <span id="today-mood-saved" class="text-[11px] font-bold text-[#6A5308] min-h-[18px] leading-[18px] block">${(() => {
                     try {
                       const cal = JSON.parse(localStorage.getItem('sensoory_mood_calendar') || '{}');
                       const _d = new Date();
@@ -8874,7 +9099,7 @@
                       const key = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
                       isSel = cal[key] && cal[key].id === m.id;
                     } catch (e) {}
-                    return `<button type="button" data-mood-chip="${m.id}" aria-pressed="${isSel ? 'true' : 'false'}" onclick="window.Sensoory.saveTodayMood('${m.id}', '${m.emoji}', '${m.label}')" class="relative min-h-[64px] px-2 py-2.5 rounded-2xl border-2 text-xs font-semibold flex flex-col items-center justify-center gap-1 transition active:scale-95 ${isSel ? 'bg-[#F6D978] border-[#222222] text-[#222222]' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222] hover:border-[#222222]'}"><span data-mood-check class="absolute top-1.5 right-1.5 text-[10px] font-extrabold leading-none ${isSel ? '' : 'hidden'}" aria-hidden="true">✓</span><span class="text-lg leading-none" aria-hidden="true">${m.emoji}</span><span class="leading-tight text-center">${m.label}</span></button>`;
+                    return `<button type="button" data-mood-chip="${m.id}" aria-pressed="${isSel ? 'true' : 'false'}" onclick="window.Sensoory.saveTodayMood('${m.id}', '${m.emoji}', '${m.label}')" class="relative min-h-[64px] px-2 py-2.5 rounded-2xl border-2 text-xs font-semibold flex flex-col items-center justify-center gap-1 transition active:scale-95 ${isSel ? 'bg-[#F6D978] border-[#222222] text-[#222222]' : 'bg-[#FAF9F5] border-[#EAE8E1] text-[#222222] hover:border-[#222222]'}"><span data-mood-check class="absolute top-1.5 right-1.5 text-[#222222] ${isSel ? '' : 'hidden'}" aria-hidden="true"><svg viewBox="0 0 12 12" class="w-3 h-3 sensoory-check-svg" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="sensoory-check-path" d="M2.2 6.3 4.8 8.9 9.8 3.4"></path></svg></span><span data-mood-emoji class="text-lg leading-none" aria-hidden="true">${m.emoji}</span><span class="leading-tight text-center">${m.label}</span></button>`;
                   }).join('')}
                 </div>
                 <div id="mood-calendar-preview" class="pt-2 border-t border-[#EAE8E1]/70 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
@@ -9960,7 +10185,7 @@
                     </div>
                     <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
                       ${halfSteps.map((step) => `
-                        <button type="button" onclick="window.Sensoory.setExperienceRating('${exp.id}', ${step})" class="py-2 rounded-lg text-xs font-bold border transition ${
+                        <button type="button" data-rating-step="${step}" onclick="window.Sensoory.setExperienceRating('${exp.id}', ${step})" class="py-2 rounded-lg text-xs font-bold border transition ${
                           rec.rating === step ? 'bg-[#F6D978] border-[#C8A128] text-[#222222] shadow-sm' : 'bg-white border-[#EAE8E1] text-[#222222] hover:bg-[#FDF7DF]'
                         }">${step.toFixed(1)}★</button>
                       `).join('')}
@@ -11948,6 +12173,7 @@
       renderGuestSaveBar();
       lucide.createIcons();
       hideNativeSplash();
+      initScrollReveal();
       if (state.route === 'blog-detail') {
         syncStoryAudioUi();
       }
@@ -12045,17 +12271,24 @@
           localIcons: Boolean(window.lucide && window.lucide.__sensooryLocal)
         };
       },
+      getMotionDiagnostics() {
+        return {
+          ...motionDiagnostics,
+          reducedMotion: prefersReducedMotion(),
+          reducedTransparency: document.documentElement.classList.contains('sensoory-reduce-transparency')
+        };
+      },
       openHowItWorks() {
         const target = document.getElementById('how-it-works');
         if (window.innerWidth >= 640 && target) {
           const y = target.getBoundingClientRect().top + window.scrollY - 80;
-          window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+          window.scrollTo({ top: Math.max(0, y), behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
           return;
         }
         const root = document.getElementById('modal-root');
         if (!root) return;
         root.innerHTML = `
-          <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#222222]/45 backdrop-blur-sm animate-view" onclick="if(event.target===this) window.Sensoory.closeModal()">
+          <div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#222222]/45 backdrop-blur-sm" onclick="if(event.target===this) window.Sensoory.closeModal()">
             <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 shadow-float border border-[#EAE8E1] space-y-5">
               <div class="flex items-center justify-between">
                 <h3 class="font-display font-extrabold text-xl text-[#222222]">How Sensoory works</h3>
@@ -12080,7 +12313,9 @@
           const prevNote = cal[key]?.note || '';
           cal[key] = { id, emoji, label, note: prevNote, updatedAt: Date.now() };
           persistMoodCalendarData(cal);
-          // In-place DOM update: zero scroll jump, zero full re-render
+          triggerHaptic('selection');
+          motionDiagnostics.lastMoodAnimId = id;
+          // In-place DOM update: zero scroll jump, zero layout shift, instant & non-blocking
           document.querySelectorAll('[data-mood-chip]').forEach((btn) => {
             const active = btn.dataset.moodChip === id;
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -12090,11 +12325,27 @@
             btn.classList.toggle('border-[#EAE8E1]', !active);
             const chk = btn.querySelector('[data-mood-check]');
             if (chk) chk.classList.toggle('hidden', !active);
+            if (active) {
+              replayMotionClass(btn, 'sensoory-mood-ripple', 460);
+              const em = btn.querySelector('[data-mood-emoji]');
+              if (em) replayMotionClass(em, 'sensoory-emoji-pop', 400);
+            }
           });
           const savedEl = document.getElementById('today-mood-saved');
-          if (savedEl) savedEl.textContent = 'Saved privately: ' + emoji + ' ' + label;
+          if (savedEl) {
+            savedEl.textContent = 'Saved privately: ' + emoji + ' ' + label;
+            replayMotionClass(savedEl, 'sensoory-msg-enter', 300);
+          }
           const prevEl = document.querySelector(`[data-preview-day="${key}"]`);
-          if (prevEl) prevEl.textContent = emoji;
+          if (prevEl) {
+            prevEl.textContent = emoji;
+            replayMotionClass(prevEl, 'sensoory-emoji-pop', 400);
+          }
+          const calDayEmoji = document.querySelector(`[data-cal-day="${key}"] [data-cal-emoji]`);
+          if (calDayEmoji) {
+            calDayEmoji.textContent = emoji;
+            replayMotionClass(calDayEmoji, 'sensoory-emoji-pop', 400);
+          }
           const affMap = {
             happy: 'Hold onto this bright feeling. Notice one small detail that made today good.',
             calm: 'Steady and quiet is a wonderful place to be. Let yourself linger here.',
@@ -12110,7 +12361,10 @@
             okay: 'An okay day is still a good day. Ordinary moments count too.'
           };
           const affEl = document.getElementById('gentle-affirmation-line');
-          if (affEl && affMap[id]) affEl.textContent = affMap[id];
+          if (affEl && affMap[id]) {
+            affEl.textContent = affMap[id];
+            replayMotionClass(affEl, 'sensoory-msg-enter', 300);
+          }
           showToast('Saved privately: ' + emoji + ' ' + label);
         } catch (e) {}
       },

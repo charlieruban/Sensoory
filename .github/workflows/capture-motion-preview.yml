@@ -1,0 +1,57 @@
+name: Capture Fluid Motion Preview Media
+
+on:
+  push:
+    branches:
+      - feat/fluid-motion
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout motion branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/fluid-motion
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install pinned build dependencies via npm ci
+        run: npm ci
+
+      - name: Compile web assets and build SEO dist/
+        run: npm run build:web
+
+      - name: Install Python Playwright Chromium and Pillow for animated GIFs
+        run: |
+          python3 -m pip install --upgrade pip playwright pillow
+          python3 -m playwright install chromium
+
+      - name: Run fluid motion verification and capture animated GIFs and screenshots
+        env:
+          FLUID_MOTION_OUT_DIR: docs/previews/fluid-motion
+        run: |
+          set -o pipefail
+          if ! python3 tests/fluid-motion.spec.py 2>&1 | tee ci-fluid-motion.log; then
+            TAIL_MSG=$(tail -n 20 ci-fluid-motion.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=FluidMotionCaptureFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
+      - name: Commit captured motion GIFs and screenshots to feat/fluid-motion
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/previews/fluid-motion/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(motion): capture fluid motion animated GIFs and screenshots [skip ci]"
+            git push origin HEAD:feat/fluid-motion
+          fi

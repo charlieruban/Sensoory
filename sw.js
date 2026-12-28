@@ -12,6 +12,7 @@ const PRECACHE_URLS = [
   '/mobile-adaptive.css',
   '/android-shell.css',
   '/glassmorphism-preview.css',
+  '/motion.css',
   '/sensory-engine.js',
   '/vendor/firebase.bundle.js',
   '/fonts/inter-latin-400-normal.woff2',
