@@ -1,0 +1,168 @@
+name: Verify PR Web & Android Build
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - 'android/phase-1b-*'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  lockfile:
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && hashFiles('package-lock.json') == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Generate pinned package-lock.json
+        run: npm install --package-lock-only
+
+      - name: Commit package-lock.json to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Add pinned package-lock.json generated via npm"
+          git push origin HEAD:${{ github.ref_name }}
+
+  verify:
+    if: hashFiles('package-lock.json') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install pinned build dependencies
+        run: npm ci
+
+      - name: Compile web assets & build SEO dist/
+        run: npm run build:web
+
+      - name: Install Python Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install chromium
+
+      - name: Run Phase 1B compiled SEO, offline, font, and responsive verification
+        env:
+          PHASE1B_SCREENSHOTS_DIR: .ci-screenshots
+          PHASE1B_REPORT_JSON: .ci-phase1b-report.json
+        run: python3 tests/phase1b-verify.spec.py
+
+      - name: Run multi-account Firestore cache-safety test suite
+        run: python3 tests/cache-safety.spec.py > .ci-cache-report.json && cat .ci-cache-report.json
+
+      - name: Build Android www/ and debug APK to measure sizes
+        run: |
+          npm run build:android-www
+          WWW_BYTES=$(du -sb www | awk '{print $1}')
+          echo "ANDROID_WWW_BYTES=$WWW_BYTES" >> "$GITHUB_ENV"
+          mkdir -p cap-android
+          cd cap-android
+          npm init -y >/dev/null
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 >/dev/null
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.sensoory.app",
+            "appName": "Sensoory",
+            "webDir": "../www",
+            "backgroundColor": "#FAF9F5",
+            "server": { "androidScheme": "https" }
+          }
+          EOF
+          npx cap add android >/dev/null
+          npx cap sync android >/dev/null
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Sensoory-Android-PR.apk
+          APK_BYTES=$(stat -c%s ../../Sensoory-Android-PR.apk)
+          echo "ANDROID_APK_BYTES=$APK_BYTES" >> "$GITHUB_ENV"
+          echo "www bytes: $WWW_BYTES, apk bytes: $APK_BYTES"
+
+      - name: Upload CI verification screenshots and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase1b-verification-artifacts
+          path: |
+            .ci-screenshots/
+            .ci-phase1b-report.json
+            .ci-cache-report.json
+
+      - name: Upload Android PR APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sensoory-Android-PR-APK
+          path: Sensoory-Android-PR.apk
+
+      - name: Publish measured verification report to job summary and PR comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - << 'PY' > .ci-summary.md
+          import json, os
+          p1b = json.load(open('.ci-phase1b-report.json'))
+          cache = json.load(open('.ci-cache-report.json'))
+          www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
+          apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
+          sz = p1b['audit']['sizes']
+          lines = [
+              "### CI Verification Report (GitHub Actions `ubuntu-latest`)",
+              "",
+              f"- **Run:** https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+              f"- **Commit:** `${{ github.sha }}`",
+              f"- **SEO Audit:** {p1b['audit']['htmlFiles']} HTML files | {p1b['audit']['sitemapUrls']} sitemap URLs ({p1b['audit']['sitemapNonTrailing']} non-trailing) | GA errors: {p1b['audit']['gaWrong']} | GTM: {p1b['audit']['gtm']} | noindex: {p1b['audit']['noindex']} | bad links: {p1b['audit']['badLinks']} | CDN leaks: {p1b['audit']['cdnLeaks']} | SW v7 precache: {p1b['audit']['swCacheV7'] and p1b['audit']['swPrecachesAll']}",
+              f"- **Runtime Forbidden CDN Requests:** {p1b['browser']['forbiddenRequests']} | **JS Errors:** {len(p1b['browser']['errors'])}",
+              f"- **Cache-Safety Suite:** {len(cache['passed'])}/8 passed (`{', '.join(cache['passed'])}`), errors: {len(cache['errors'])}",
+              "",
+              "| Asset | Raw Bytes | Gzip Bytes |",
+              "| :--- | ---: | ---: |",
+              f"| `tailwind.min.css` | {sz['tailwindMinCss']['raw']} | {sz['tailwindMinCss']['gzip']} |",
+              f"| `fonts.css` | {sz['fontsCss']['raw']} | {sz['fontsCss']['gzip']} |",
+              f"| `app.css` | {sz['appCss']['raw']} | {sz['appCss']['gzip']} |",
+              f"| `mobile-adaptive.css` | {sz['mobileAdaptiveCss']['raw']} | {sz['mobileAdaptiveCss']['gzip']} |",
+              f"| `icons.js` | {sz['iconsJs']['raw']} | {sz['iconsJs']['gzip']} |",
+              f"| `app.js` (minified) | {sz['appJsMinified']['raw']} | {sz['appJsMinified']['gzip']} |",
+              f"| `vendor/firebase.bundle.js` | {sz['firebaseBundleJs']['raw']} | {sz['firebaseBundleJs']['gzip']} |",
+              f"| `sensory-engine.js` | {sz['sensoryEngineJs']['raw']} | {sz['sensoryEngineJs']['gzip']} |",
+              f"| Self-hosted WOFF2 fonts ({sz['fontsWoff2Count']} files) | {sz['fontsWoff2RawTotal']} | {sz['fontsWoff2RawTotal']} (WOFF2) |",
+              f"| **Android `www/` total** | **{www_b}** ({www_b/1048576:.2f} MiB) | N/A |",
+              f"| **Android Debug APK** | **{apk_b}** ({apk_b/1048576:.2f} MiB) | N/A |",
+              "",
+              "**Browser Checks JSON:**",
+              "```json",
+              json.dumps(p1b['browser']['checks'], indent=2),
+              "```"
+          ]
+          print("\n".join(lines))
+          PY
+          cat .ci-summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr comment "$PR_NUMBER" --body-file .ci-summary.md
+          fi

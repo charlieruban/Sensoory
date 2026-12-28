@@ -254,27 +254,30 @@ export function onSnapshot(ref, cb) {
 }
 """
 
-MOCK_TAILWIND_JS = "window.tailwind = {};"
+MOCK_FIREBASE_BUNDLE = (
+    MOCK_FIREBASE_APP + "\n" + MOCK_FIREBASE_AUTH + "\n" + MOCK_FIREBASE_FS
+)
 
 
-def setup_routes(context, allow_firebase=True):
+def setup_routes(context, allow_firebase=True, blocked_cdn_hits=None):
     def handle_route(route):
         url = route.request.url
-        if "gstatic.com/firebasejs" in url:
+        if any(host in url for host in (
+            "cdn.tailwindcss.com",
+            "fonts.googleapis.com",
+            "fonts.gstatic.com",
+            "gstatic.com/firebasejs",
+            "unpkg.com",
+        )):
+            if blocked_cdn_hits is not None:
+                blocked_cdn_hits.append(url)
+            return route.abort("internetdisconnected")
+        if "/vendor/firebase.bundle.js" in url:
             if not allow_firebase:
                 return route.abort("internetdisconnected")
-            if "firebase-app.js" in url:
-                return route.fulfill(status=200, content_type="application/javascript", body=MOCK_FIREBASE_APP)
-            if "firebase-auth.js" in url:
-                return route.fulfill(status=200, content_type="application/javascript", body=MOCK_FIREBASE_AUTH)
-            if "firebase-firestore.js" in url:
-                return route.fulfill(status=200, content_type="application/javascript", body=MOCK_FIREBASE_FS)
-        if "cdn.tailwindcss.com" in url:
-            return route.fulfill(status=200, content_type="application/javascript", body=MOCK_TAILWIND_JS)
+            return route.fulfill(status=200, content_type="application/javascript", body=MOCK_FIREBASE_BUNDLE)
         if "googletagmanager.com" in url:
             return route.fulfill(status=200, content_type="application/javascript", body="/* mock ga */")
-        if "fonts.googleapis.com" in url or "fonts.gstatic.com" in url:
-            return route.fulfill(status=200, content_type="text/css", body="")
         if url.startswith(BASE):
             return route.continue_()
         return route.abort()
@@ -296,7 +299,11 @@ def run_suite():
     results = {"passed": [], "errors": []}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True)
+        chrome_path = "/usr/bin/google-chrome"
+        if os.path.exists(chrome_path):
+            browser = p.chromium.launch(executable_path=chrome_path, headless=True)
+        else:
+            browser = p.chromium.launch(headless=True)
 
         # ------------------------------------------------------------------
         # TEST 1: Public web uses memory-only Firestore cache

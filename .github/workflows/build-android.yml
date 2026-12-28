@@ -15,6 +15,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -22,29 +23,27 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Bundle web files and lightweight offline assets into www/
+      - name: Install pinned web build dependencies
+        run: npm ci
+
+      - name: Build offline-first Android www/ bundle (compiled Tailwind, fonts, local Firebase & icons)
         run: |
-          mkdir -p www www/banners
-          for f in index.html app.css app.js icons.js manifest.json sw.js icon-512.png favicon.ico favicon-48.png favicon-96.png favicon-192.png favicon-512.png apple-touch-icon.png sensory-engine.js mobile-adaptive.css; do
-            if [ -f "$f" ]; then cp "$f" www/; fi
-          done
-          # Exclude 32.5 MB MP3 soundscapes (streamed & cached on demand from sensoory.com with procedural offline fallback)
-          if [ -d "banners" ]; then
-            cp banners/*-mobile.webp www/banners/ 2>/dev/null || true
-          fi
-          if [ -d "data" ]; then cp -r data www/; fi
+          npm run build:android-www
           echo "Bundled Android www/ files:"
           du -sh www www/*
+          du -sb www
 
       - name: Initialize Capacitor 8 Android shell with adaptive SystemBars
         run: |
+          mkdir -p cap-android
+          cd cap-android
           npm init -y
           npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.sensoory.app",
             "appName": "Sensoory",
-            "webDir": "www",
+            "webDir": "../www",
             "backgroundColor": "#FAF9F5",
             "server": {
               "androidScheme": "https"
@@ -65,6 +64,7 @@ jobs:
       - name: Generate Sensoory Android icon and splash screen
         continue-on-error: true
         run: |
+          cd cap-android
           npm install --save-dev @capacitor/assets
           mkdir -p cap-resources
           cat << 'EOF' > cap-resources/logo.svg
@@ -79,6 +79,7 @@ jobs:
 
       - name: Enable Android vibration permission and sync assets
         run: |
+          cd cap-android
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           txt = open(p).read()
@@ -91,11 +92,11 @@ jobs:
 
       - name: Compile Android APK
         run: |
-          cd android
+          cd cap-android/android
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../Sensoory-Android.apk
-          ls -lh ../Sensoory-Android.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../Sensoory-Android.apk
+          ls -lh ../../Sensoory-Android.apk
 
       - name: Upload Sensoory Android APK
         uses: actions/upload-artifact@v4

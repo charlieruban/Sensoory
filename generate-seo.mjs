@@ -241,15 +241,28 @@ function buildRatingSummaryText(expId, ratings, reviews) {
 }
 
 async function main() {
+  const BUILD_ASSETS_DIR = path.resolve('.build-assets');
+  const buildManifestPath = path.join(BUILD_ASSETS_DIR, 'build-manifest.json');
+  if (!fs.existsSync(buildManifestPath)) {
+    throw new Error('Compiled assets not found in .build-assets/. Run `npm run build:assets` (or `npm run build:web`) before `node generate-seo.mjs`.');
+  }
+  const buildManifest = JSON.parse(fs.readFileSync(buildManifestPath, 'utf8'));
   const rawTemplateHtml = fs.readFileSync('index.html', 'utf8');
 
-  // Content-hash cache-busting for extracted static assets & JSON datasets
+  // Content-hash cache-busting for compiled static assets, fonts, Firebase bundle & JSON datasets
   const assetHashes = {
+    fontsCss: buildManifest.assets.fontsCss.hash,
+    tailwindCss: buildManifest.assets.tailwindCss.hash,
     appCss: hashFile('app.css'),
-    appJs: hashFile('app.js'),
+    appJs: buildManifest.assets.appJs.hash,
     iconsJs: hashFile('icons.js'),
     mobileCss: hashFile('mobile-adaptive.css'),
     sensoryJs: hashFile('sensory-engine.js'),
+    firebaseBundle: buildManifest.assets.firebaseBundle.hash,
+    fontInter400: buildManifest.fonts['inter-latin-400-normal.woff2'].hash,
+    fontInter600: buildManifest.fonts['inter-latin-600-normal.woff2'].hash,
+    fontJakarta700: buildManifest.fonts['plus-jakarta-sans-latin-700-normal.woff2'].hash,
+    fontJakarta800: buildManifest.fonts['plus-jakarta-sans-latin-800-normal.woff2'].hash,
     dataExperiences: hashFile('data/experiences.json'),
     dataLists: hashFile('data/lists.json'),
     dataCountries: hashFile('data/countries.json'),
@@ -257,11 +270,18 @@ async function main() {
     dataArtThemes: hashFile('data/art-themes.json')
   };
   const versionedUrls = {
+    fontsCss: `/fonts.css?v=${assetHashes.fontsCss}`,
+    tailwindCss: `/tailwind.min.css?v=${assetHashes.tailwindCss}`,
     appCss: `/app.css?v=${assetHashes.appCss}`,
     appJs: `/app.js?v=${assetHashes.appJs}`,
     iconsJs: `/icons.js?v=${assetHashes.iconsJs}`,
     mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
     sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`,
+    firebaseBundle: `/vendor/firebase.bundle.js?v=${assetHashes.firebaseBundle}`,
+    fontInter400: `/fonts/inter-latin-400-normal.woff2?v=${assetHashes.fontInter400}`,
+    fontInter600: `/fonts/inter-latin-600-normal.woff2?v=${assetHashes.fontInter600}`,
+    fontJakarta700: `/fonts/plus-jakarta-sans-latin-700-normal.woff2?v=${assetHashes.fontJakarta700}`,
+    fontJakarta800: `/fonts/plus-jakarta-sans-latin-800-normal.woff2?v=${assetHashes.fontJakarta800}`,
     dataExperiences: `/data/experiences.json?v=${assetHashes.dataExperiences}`,
     dataLists: `/data/lists.json?v=${assetHashes.dataLists}`,
     dataCountries: `/data/countries.json?v=${assetHashes.dataCountries}`,
@@ -270,32 +290,34 @@ async function main() {
   };
   const buildHash = hashContent([
     hashContent(rawTemplateHtml),
-    assetHashes.appCss,
-    assetHashes.appJs,
-    assetHashes.iconsJs,
-    assetHashes.mobileCss,
-    assetHashes.sensoryJs,
-    assetHashes.dataExperiences,
-    assetHashes.dataLists,
-    assetHashes.dataCountries,
-    assetHashes.dataBlogPosts,
-    assetHashes.dataArtThemes,
+    ...Object.values(assetHashes),
     hashFile('manifest.json')
   ].join(':'));
 
   const templateHtml = rawTemplateHtml
+    .replace('href="/fonts.css"', `href="${versionedUrls.fontsCss}"`)
+    .replace('href="/tailwind.min.css"', `href="${versionedUrls.tailwindCss}"`)
     .replace('href="/app.css"', `href="${versionedUrls.appCss}"`)
     .replace('src="/app.js"', `src="${versionedUrls.appJs}"`)
     .replace('src="/icons.js"', `src="${versionedUrls.iconsJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
     .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`)
+    .replace('href="/vendor/firebase.bundle.js"', `href="${versionedUrls.firebaseBundle}"`)
+    .replace('href="/fonts/inter-latin-400-normal.woff2"', `href="${versionedUrls.fontInter400}"`)
+    .replace('href="/fonts/plus-jakarta-sans-latin-700-normal.woff2"', `href="${versionedUrls.fontJakarta700}"`)
     .replace('href="/data/experiences.json"', `href="${versionedUrls.dataExperiences}"`)
     .replace('href="/data/lists.json"', `href="${versionedUrls.dataLists}"`)
     .replace('href="/data/countries.json"', `href="${versionedUrls.dataCountries}"`)
     .replace('href="/data/blog-posts.json"', `href="${versionedUrls.dataBlogPosts}"`)
     .replace('href="/data/art-themes.json"', `href="${versionedUrls.dataArtThemes}"`);
 
-  for (const [key, url] of Object.entries(versionedUrls)) {
+  const htmlCheckedKeys = [
+    'fontsCss', 'tailwindCss', 'appCss', 'appJs', 'iconsJs', 'mobileCss', 'sensoryJs',
+    'firebaseBundle', 'fontInter400', 'fontJakarta700',
+    'dataExperiences', 'dataLists', 'dataCountries', 'dataBlogPosts', 'dataArtThemes'
+  ];
+  for (const key of htmlCheckedKeys) {
+    const url = versionedUrls[key];
     if (!templateHtml.includes(url)) {
       throw new Error(`Failed to inject content-hash query string for ${key} (${url}) into index.html`);
     }
@@ -306,7 +328,11 @@ async function main() {
   ensureDir(DIST_DIR);
 
   // Copy static assets that exist in repo root (keeps CNAME, manifest, css, js, data/, icons, banners, assets intact)
-  const skipEntries = new Set(['.git', '.github', 'dist', 'node_modules', 'tests', 'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js']);
+  const skipEntries = new Set([
+    '.git', '.github', '.gitignore', '.build-assets', 'dist', 'www', 'node_modules',
+    'src', 'scripts', 'tests', 'package.json', 'package-lock.json', 'tailwind.config.js',
+    'generate-seo.mjs', 'sitemap.xml', 'robots.txt', 'index.html', 'sw.js', 'app.js'
+  ]);
   for (const entry of fs.readdirSync('.')) {
     if (skipEntries.has(entry)) continue;
     const srcPath = path.resolve(entry);
@@ -314,16 +340,30 @@ async function main() {
     fs.cpSync(srcPath, dstPath, { recursive: true });
   }
 
-  // Write versioned dist/sw.js so returning visitors purge old caches and pre-cache exact hashed shell & data assets
-  const swCacheName = `sensoory-v6-${buildHash}`;
+  // Copy compiled production assets (.build-assets -> dist/)
+  fs.copyFileSync(path.join(BUILD_ASSETS_DIR, 'tailwind.min.css'), path.join(DIST_DIR, 'tailwind.min.css'));
+  fs.copyFileSync(path.join(BUILD_ASSETS_DIR, 'fonts.css'), path.join(DIST_DIR, 'fonts.css'));
+  fs.copyFileSync(path.join(BUILD_ASSETS_DIR, 'app.js'), path.join(DIST_DIR, 'app.js'));
+  fs.cpSync(path.join(BUILD_ASSETS_DIR, 'fonts'), path.join(DIST_DIR, 'fonts'), { recursive: true });
+  fs.cpSync(path.join(BUILD_ASSETS_DIR, 'vendor'), path.join(DIST_DIR, 'vendor'), { recursive: true });
+
+  // Write versioned dist/sw.js so returning visitors purge old caches and pre-cache exact hashed shell, fonts & data assets
+  const swCacheName = `sensoory-v7-${buildHash}`;
   const rawSw = fs.readFileSync('sw.js', 'utf8');
   const distSw = rawSw
-    .replace("const CACHE_NAME = 'sensoory-v6';", `const CACHE_NAME = '${swCacheName}';`)
+    .replace("const CACHE_NAME = 'sensoory-v7';", `const CACHE_NAME = '${swCacheName}';`)
+    .replace("'/fonts.css'", `'${versionedUrls.fontsCss}'`)
+    .replace("'/tailwind.min.css'", `'${versionedUrls.tailwindCss}'`)
     .replace("'/app.css'", `'${versionedUrls.appCss}'`)
     .replace("'/app.js'", `'${versionedUrls.appJs}'`)
     .replace("'/icons.js'", `'${versionedUrls.iconsJs}'`)
     .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
     .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`)
+    .replace("'/vendor/firebase.bundle.js'", `'${versionedUrls.firebaseBundle}'`)
+    .replace("'/fonts/inter-latin-400-normal.woff2'", `'${versionedUrls.fontInter400}'`)
+    .replace("'/fonts/inter-latin-600-normal.woff2'", `'${versionedUrls.fontInter600}'`)
+    .replace("'/fonts/plus-jakarta-sans-latin-700-normal.woff2'", `'${versionedUrls.fontJakarta700}'`)
+    .replace("'/fonts/plus-jakarta-sans-latin-800-normal.woff2'", `'${versionedUrls.fontJakarta800}'`)
     .replace("'/data/experiences.json'", `'${versionedUrls.dataExperiences}'`)
     .replace("'/data/lists.json'", `'${versionedUrls.dataLists}'`)
     .replace("'/data/countries.json'", `'${versionedUrls.dataCountries}'`)

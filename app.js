@@ -2,7 +2,6 @@
     // 1. FIREBASE CONFIGURATION, OFFLINE-SAFE LOADER & STRICT PATH HELPERS
     // =========================================================================
     const FIREBASE_SDK_VERSION = '11.6.1';
-    const FIREBASE_CDN_BASE = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}`;
     const ACTIVE_UID_KEY = 'sensoory_active_uid';
     const PENDING_WIPE_KEY = 'sensoory_pending_cache_wipe';
     const MOOD_CALENDAR_OWNER_KEY = 'sensoory_mood_calendar_owner';
@@ -66,6 +65,19 @@
     let authStateUnsub = null;
     let lastSignedInUid = null;
     let authTransitionLock = false;
+
+    function resolveLocalFirebaseBundleUrl() {
+      try {
+        if (typeof document !== 'undefined') {
+          const link = document.querySelector('link[data-sensoory-firebase]');
+          if (link) {
+            const href = link.getAttribute('href');
+            if (href) return href;
+          }
+        }
+      } catch (e) {}
+      return '/vendor/firebase.bundle.js';
+    }
 
     function isNativeCapacitorRuntime() {
       try {
@@ -134,42 +146,38 @@
         if (!firebaseConfig || !firebaseConfig.apiKey) return false;
         try {
           if (!firebaseSdkModulesLoaded) {
-            const [appMod, authMod, fsMod] = await Promise.all([
-              import(`${FIREBASE_CDN_BASE}/firebase-app.js`),
-              import(`${FIREBASE_CDN_BASE}/firebase-auth.js`),
-              import(`${FIREBASE_CDN_BASE}/firebase-firestore.js`)
-            ]);
+            const fbMod = await import(resolveLocalFirebaseBundleUrl());
 
-            initializeApp = appMod.initializeApp;
-            deleteApp = appMod.deleteApp || null;
-            getAuth = authMod.getAuth;
-            setPersistence = authMod.setPersistence;
-            browserLocalPersistence = authMod.browserLocalPersistence;
-            signInAnonymously = authMod.signInAnonymously;
-            signInWithCustomToken = authMod.signInWithCustomToken;
-            onAuthStateChanged = authMod.onAuthStateChanged;
-            createUserWithEmailAndPassword = authMod.createUserWithEmailAndPassword;
-            signInWithEmailAndPassword = authMod.signInWithEmailAndPassword;
-            sendPasswordResetEmail = authMod.sendPasswordResetEmail;
-            signOut = authMod.signOut;
-            updateProfile = authMod.updateProfile;
+            initializeApp = fbMod.initializeApp;
+            deleteApp = fbMod.deleteApp || null;
+            getAuth = fbMod.getAuth;
+            setPersistence = fbMod.setPersistence;
+            browserLocalPersistence = fbMod.browserLocalPersistence;
+            signInAnonymously = fbMod.signInAnonymously;
+            signInWithCustomToken = fbMod.signInWithCustomToken;
+            onAuthStateChanged = fbMod.onAuthStateChanged;
+            createUserWithEmailAndPassword = fbMod.createUserWithEmailAndPassword;
+            signInWithEmailAndPassword = fbMod.signInWithEmailAndPassword;
+            sendPasswordResetEmail = fbMod.sendPasswordResetEmail;
+            signOut = fbMod.signOut;
+            updateProfile = fbMod.updateProfile;
 
-            initializeFirestore = fsMod.initializeFirestore;
-            memoryLocalCache = fsMod.memoryLocalCache || null;
-            persistentLocalCache = fsMod.persistentLocalCache || null;
-            getFirestore = fsMod.getFirestore;
-            terminate = fsMod.terminate || null;
-            clearIndexedDbPersistence = fsMod.clearIndexedDbPersistence || null;
-            waitForPendingWrites = fsMod.waitForPendingWrites || null;
-            doc = fsMod.doc;
-            getDoc = fsMod.getDoc;
-            setDoc = fsMod.setDoc;
-            addDoc = fsMod.addDoc;
-            updateDoc = fsMod.updateDoc;
-            deleteDoc = fsMod.deleteDoc;
-            onSnapshot = fsMod.onSnapshot;
-            collection = fsMod.collection;
-            getDocs = fsMod.getDocs;
+            initializeFirestore = fbMod.initializeFirestore;
+            memoryLocalCache = fbMod.memoryLocalCache || null;
+            persistentLocalCache = fbMod.persistentLocalCache || null;
+            getFirestore = fbMod.getFirestore;
+            terminate = fbMod.terminate || null;
+            clearIndexedDbPersistence = fbMod.clearIndexedDbPersistence || null;
+            waitForPendingWrites = fbMod.waitForPendingWrites || null;
+            doc = fbMod.doc;
+            getDoc = fbMod.getDoc;
+            setDoc = fbMod.setDoc;
+            addDoc = fbMod.addDoc;
+            updateDoc = fbMod.updateDoc;
+            deleteDoc = fbMod.deleteDoc;
+            onSnapshot = fbMod.onSnapshot;
+            collection = fbMod.collection;
+            getDocs = fbMod.getDocs;
             firebaseSdkModulesLoaded = true;
           }
 

@@ -1,14 +1,21 @@
-const CACHE_NAME = 'sensoory-v6';
+const CACHE_NAME = 'sensoory-v7';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.json',
   '/icon-512.png',
+  '/fonts.css',
+  '/tailwind.min.css',
   '/app.css',
   '/app.js',
   '/icons.js',
   '/mobile-adaptive.css',
   '/sensory-engine.js',
+  '/vendor/firebase.bundle.js',
+  '/fonts/inter-latin-400-normal.woff2',
+  '/fonts/inter-latin-600-normal.woff2',
+  '/fonts/plus-jakarta-sans-latin-700-normal.woff2',
+  '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
   '/data/experiences.json',
   '/data/lists.json',
   '/data/countries.json',

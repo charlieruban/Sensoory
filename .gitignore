@@ -1,0 +1,8 @@
+node_modules/
+dist/
+www/
+.build-assets/
+*.apk
+*.aab
+*.ipa
+.DS_Store

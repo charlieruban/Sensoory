@@ -15,28 +15,28 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
 
-      - name: Bundle web files and offline assets into www/
+      - name: Install pinned web build dependencies
+        run: npm ci
+
+      - name: Build offline-first iOS www/ bundle (compiled Tailwind, fonts, local Firebase & icons)
         run: |
-          mkdir -p www
-          for f in index.html app.css app.js icons.js manifest.json sw.js icon-512.png favicon.ico favicon-48.png favicon-96.png favicon-192.png favicon-512.png apple-touch-icon.png sensory-engine.js mobile-adaptive.css; do
-            if [ -f "$f" ]; then cp "$f" www/; fi
-          done
-          if [ -d "assets" ]; then cp -r assets www/; fi
-          if [ -d "banners" ]; then cp -r banners www/; fi
-          if [ -d "data" ]; then cp -r data www/; fi
-          echo "Bundled web files:"
-          du -sh www/*
+          npm run build:ios-www
+          echo "Bundled iOS www/ files:"
+          du -sh www www/*
 
       - name: Initialize Capacitor 8 iOS shell
         run: |
+          mkdir -p cap-ios
+          cd cap-ios
           npm init -y
           npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/ios@8
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.sensoory.app",
             "appName": "Sensoory",
-            "webDir": "www",
+            "webDir": "../www",
             "backgroundColor": "#FAF9F5",
             "ios": {
               "contentInset": "never",
@@ -58,6 +58,7 @@ jobs:
       - name: Generate Sensoory iOS icon and splash screen
         continue-on-error: true
         run: |
+          cd cap-ios
           npm install --save-dev @capacitor/assets
           mkdir -p cap-resources
           cat << 'EOF' > cap-resources/logo.svg
@@ -71,10 +72,13 @@ jobs:
           npx capacitor-assets generate --ios --assetPath cap-resources --iconBackgroundColor '#FAF9F5' --iconBackgroundColorDark '#222222' --splashBackgroundColor '#FAF9F5' --splashBackgroundColorDark '#222222'
 
       - name: Sync iOS project
-        run: npx cap sync ios
+        run: |
+          cd cap-ios
+          npx cap sync ios
 
       - name: Compile unsigned iOS app and package .ipa
         run: |
+          cd cap-ios
           if [ -f "ios/App/Podfile" ]; then
             BUILD_TARGET="-workspace ios/App/App.xcworkspace"
           else
@@ -97,8 +101,8 @@ jobs:
           mkdir -p ipa-staging/Payload
           cp -R "$APP_PATH" ipa-staging/Payload/
           cd ipa-staging
-          zip -qr ../Sensoory-iOS.ipa Payload
-          cd ..
+          zip -qr ../../Sensoory-iOS.ipa Payload
+          cd ../..
           ls -lh Sensoory-iOS.ipa
 
       - name: Upload Sensoory iOS IPA
