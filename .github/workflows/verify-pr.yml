@@ -41,12 +41,12 @@ jobs:
 
       - name: Run Phase 1B compiled SEO, offline, font, and responsive verification
         env:
-          PHASE1B_SCREENSHOTS_DIR: .ci-screenshots
-          PHASE1B_REPORT_JSON: .ci-phase1b-report.json
+          PHASE1B_SCREENSHOTS_DIR: ci-screenshots
+          PHASE1B_REPORT_JSON: ci-phase1b-report.json
         run: |
           set -o pipefail
-          if ! python3 tests/phase1b-verify.spec.py 2>&1 | tee .ci-phase1b.log; then
-            TAIL_MSG=$(tail -n 15 .ci-phase1b.log | tr '\n' ' ' | sed 's/%/%25/g')
+          if ! python3 tests/phase1b-verify.spec.py 2>&1 | tee ci-phase1b.log; then
+            TAIL_MSG=$(tail -n 15 ci-phase1b.log | tr '\n' ' ' | sed 's/%/%25/g')
             echo "::error title=Phase1BVerifyFailed::${TAIL_MSG}"
             exit 1
           fi
@@ -54,12 +54,12 @@ jobs:
       - name: Run multi-account Firestore cache-safety test suite
         run: |
           set -o pipefail
-          if ! python3 tests/cache-safety.spec.py > .ci-cache-report.json 2>.ci-cache.err; then
-            TAIL_MSG=$(tail -n 15 .ci-cache.err | tr '\n' ' ' | sed 's/%/%25/g')
+          if ! python3 tests/cache-safety.spec.py > ci-cache-report.json 2>ci-cache.err; then
+            TAIL_MSG=$(tail -n 15 ci-cache.err | tr '\n' ' ' | sed 's/%/%25/g')
             echo "::error title=CacheSafetyFailed::${TAIL_MSG}"
             exit 1
           fi
-          cat .ci-cache-report.json
+          cat ci-cache-report.json
 
       - name: Build Android www/ and debug APK to measure sizes
         run: |
@@ -94,9 +94,9 @@ jobs:
         with:
           name: phase1b-verification-artifacts
           path: |
-            .ci-screenshots/
-            .ci-phase1b-report.json
-            .ci-cache-report.json
+            ci-screenshots/
+            ci-phase1b-report.json
+            ci-cache-report.json
 
       - name: Upload Android PR APK
         uses: actions/upload-artifact@v4
@@ -109,10 +109,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          python3 - << 'PY' > .ci-summary.md
+          python3 - << 'PY' > ci-summary.md
           import json, os
-          p1b = json.load(open('.ci-phase1b-report.json'))
-          cache = json.load(open('.ci-cache-report.json'))
+          p1b = json.load(open('ci-phase1b-report.json'))
+          cache = json.load(open('ci-cache-report.json'))
           www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
           apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
           sz = p1b['audit']['sizes']
@@ -146,7 +146,7 @@ jobs:
           ]
           print("\n".join(lines))
           PY
-          cat .ci-summary.md >> "$GITHUB_STEP_SUMMARY"
+          cat ci-summary.md >> "$GITHUB_STEP_SUMMARY"
           if [ -n "$PR_NUMBER" ]; then
-            gh pr comment "$PR_NUMBER" --body-file .ci-summary.md
+            gh pr comment "$PR_NUMBER" --body-file ci-summary.md
           fi
