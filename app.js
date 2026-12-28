@@ -10988,6 +10988,31 @@
       };
     }
 
+    function renderNativeAppSettingsCard() {
+      return `
+          <section class="sensoory-native-only bg-white border border-[#EAE8E1] rounded-3xl p-5 space-y-4 shadow-editorial mt-6" aria-label="App settings">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="font-display font-bold text-base text-[#222222]">App Settings</h2>
+              <span class="text-[11px] text-[#858585] font-medium">Sensoory Android</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="window.Sensoory.toggleTheme()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-3.5 h-3.5"></i>
+                <span>${state.theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.toggleHaptics()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Haptics: ${areHapticsEnabled() ? 'On' : 'Off'}</span>
+              </button>
+              <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
+                <span>Device Storage</span>
+              </button>
+              <a href="/guidelines/" onclick="window.Sensoory.handleLink(event, 'guidelines')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Guidelines</a>
+              <a href="/contact/" onclick="window.Sensoory.handleLink(event, 'contact')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Help &amp; Contact</a>
+            </div>
+          </section>
+      `;
+    }
+
     // P1.2, P1.3, P1.4, P2.4, Complete Member Profile (Favourite Four + 10 Real Tabs + Diary + Stats)
     function renderProfileView() {
       const signedIn = isSignedInMember();
@@ -11007,6 +11032,7 @@
                 <button onclick="window.Sensoory.openAuthModal('signin')" class="px-6 py-3 rounded-xl bg-[#222222] text-white font-semibold text-sm">Sign In</button>
               </div>
             </div>
+            ${renderNativeAppSettingsCard()}
           </div>
         `;
       }
@@ -11440,26 +11466,7 @@
             `}
           </section>
 
-          <section class="sensoory-native-only bg-white border border-[#EAE8E1] rounded-3xl p-5 space-y-4 shadow-editorial" aria-label="App settings">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="font-display font-bold text-base text-[#222222]">App Settings</h2>
-              <span class="text-[11px] text-[#858585] font-medium">Sensoory Android</span>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="window.Sensoory.toggleTheme()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
-                <i data-lucide="${state.theme === 'dark' ? 'sun' : 'moon'}" class="w-3.5 h-3.5"></i>
-                <span>${state.theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
-              </button>
-              <button type="button" onclick="window.Sensoory.toggleHaptics()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
-                <span>Haptics: ${areHapticsEnabled() ? 'On' : 'Off'}</span>
-              </button>
-              <button type="button" onclick="window.Sensoory.openStorageManagerModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">
-                <span>Device Storage</span>
-              </button>
-              <a href="/guidelines/" onclick="window.Sensoory.handleLink(event, 'guidelines')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Guidelines</a>
-              <a href="/contact/" onclick="window.Sensoory.handleLink(event, 'contact')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF9F5] border border-[#EAE8E1] text-xs font-semibold text-[#222222]">Help &amp; Contact</a>
-            </div>
-          </section>
+          ${renderNativeAppSettingsCard()}
         </div>
       `;
     }
