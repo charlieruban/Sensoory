@@ -178,7 +178,7 @@ def wait_for_app(page):
         timeout=15000,
     )
     page.evaluate("() => document.fonts.ready")
-    page.wait_for_timeout(350)
+    page.wait_for_timeout(550)
 
 
 def check_layout_metrics(page, width):

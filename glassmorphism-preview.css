@@ -193,6 +193,22 @@ html.dark .hero-mood-card div.rounded-3xl.bg-white\/95 {
   border-color: var(--sg-glass-border) !important;
 }
 
+.hero-mood-card button.bg-white\/90 {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  border-color: var(--sg-glass-border) !important;
+  box-shadow: var(--sg-glass-highlight), 0 6px 18px -10px rgba(34, 34, 34, 0.10);
+}
+
+html.dark .hero-mood-card button.bg-white\/90 {
+  background-color: rgba(30, 30, 28, 0.84) !important;
+  border-color: var(--sg-glass-border) !important;
+}
+
+html.dark .hero-mood-card div.bg-\[\#FDF7DF\]\/80 {
+  background-color: rgba(246, 217, 120, 0.14) !important;
+  border-color: rgba(246, 217, 120, 0.35) !important;
+}
+
 /* --------------------------------------------------------------------------
    4. FEELING CHIPS (clear selected state + gentle mood-supporting hover tints)
    -------------------------------------------------------------------------- */
@@ -408,6 +424,19 @@ html.dark #modal-root > div.fixed {
   box-shadow: var(--sg-glass-highlight), var(--sg-glass-shadow-float) !important;
 }
 
+/* Search dropdown must stay higher opacity than scrolling cards so underlying text never bleeds through */
+#app #global-search-dropdown > div {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  -webkit-backdrop-filter: var(--sg-blur-modal) !important;
+  backdrop-filter: var(--sg-blur-modal) !important;
+  border: 1px solid var(--sg-glass-border) !important;
+  box-shadow: var(--sg-glass-highlight), var(--sg-glass-shadow-float) !important;
+}
+
+html.dark #app #global-search-dropdown > div {
+  background-color: rgba(28, 28, 26, 0.96) !important;
+}
+
 #modal-root input,
 #modal-root textarea,
 #modal-root select {
@@ -526,7 +555,7 @@ footer.bg-white {
   #app div.bg-white.rounded-2xl,
   #app a.bg-white.rounded-2xl,
   #app a.bg-white.rounded-3xl,
-  #global-search-dropdown > div,
+  #app #global-search-dropdown > div,
   #modal-root > div.fixed > div.bg-white,
   .hero-mood-card div.rounded-3xl.bg-white\/95 {
     background-color: #FFFFFF !important;
@@ -546,7 +575,7 @@ footer.bg-white {
   html.dark #app div.bg-white.rounded-2xl,
   html.dark #app a.bg-white.rounded-2xl,
   html.dark #app a.bg-white.rounded-3xl,
-  html.dark #global-search-dropdown > div,
+  html.dark #app #global-search-dropdown > div,
   html.dark #modal-root > div.fixed > div.bg-white,
   html.dark .hero-mood-card div.rounded-3xl.bg-white\/95 {
     background-color: #1E1E1C !important;
@@ -572,7 +601,7 @@ footer.bg-white {
   #app div.bg-white.rounded-2xl,
   #app a.bg-white.rounded-2xl,
   #app a.bg-white.rounded-3xl,
-  #global-search-dropdown > div,
+  #app #global-search-dropdown > div,
   #modal-root > div.fixed,
   #modal-root > div.fixed > div.bg-white,
   .hero-mood-card div.rounded-3xl.bg-white\/95 {
@@ -593,7 +622,7 @@ footer.bg-white {
   #app div.bg-white.rounded-2xl,
   #app a.bg-white.rounded-2xl,
   #app a.bg-white.rounded-3xl,
-  #global-search-dropdown > div,
+  #app #global-search-dropdown > div,
   #modal-root > div.fixed > div.bg-white,
   .hero-mood-card div.rounded-3xl.bg-white\/95 {
     background-color: #FFFFFF !important;
@@ -616,7 +645,7 @@ footer.bg-white {
   html.dark #app div.bg-white.rounded-2xl,
   html.dark #app a.bg-white.rounded-2xl,
   html.dark #app a.bg-white.rounded-3xl,
-  html.dark #global-search-dropdown > div,
+  html.dark #app #global-search-dropdown > div,
   html.dark #modal-root > div.fixed > div.bg-white,
   html.dark .hero-mood-card div.rounded-3xl.bg-white\/95 {
     background-color: #1E1E1C !important;
@@ -637,7 +666,7 @@ html.sensoory-reduce-transparency #app div.bg-white.rounded-3xl,
 html.sensoory-reduce-transparency #app div.bg-white.rounded-2xl,
 html.sensoory-reduce-transparency #app a.bg-white.rounded-2xl,
 html.sensoory-reduce-transparency #app a.bg-white.rounded-3xl,
-html.sensoory-reduce-transparency #global-search-dropdown > div,
+html.sensoory-reduce-transparency #app #global-search-dropdown > div,
 html.sensoory-reduce-transparency #modal-root > div.fixed,
 html.sensoory-reduce-transparency #modal-root > div.fixed > div.bg-white,
 html.sensoory-reduce-transparency .hero-mood-card div.rounded-3xl.bg-white\/95 {
@@ -658,7 +687,7 @@ html.sensoory-reduce-transparency #app div.bg-white.rounded-3xl,
 html.sensoory-reduce-transparency #app div.bg-white.rounded-2xl,
 html.sensoory-reduce-transparency #app a.bg-white.rounded-2xl,
 html.sensoory-reduce-transparency #app a.bg-white.rounded-3xl,
-html.sensoory-reduce-transparency #global-search-dropdown > div,
+html.sensoory-reduce-transparency #app #global-search-dropdown > div,
 html.sensoory-reduce-transparency #modal-root > div.fixed > div.bg-white,
 html.sensoory-reduce-transparency .hero-mood-card div.rounded-3xl.bg-white\/95 {
   background-color: #FFFFFF !important;
@@ -681,7 +710,7 @@ html.dark.sensoory-reduce-transparency #app div.bg-white.rounded-3xl,
 html.dark.sensoory-reduce-transparency #app div.bg-white.rounded-2xl,
 html.dark.sensoory-reduce-transparency #app a.bg-white.rounded-2xl,
 html.dark.sensoory-reduce-transparency #app a.bg-white.rounded-3xl,
-html.dark.sensoory-reduce-transparency #global-search-dropdown > div,
+html.dark.sensoory-reduce-transparency #app #global-search-dropdown > div,
 html.dark.sensoory-reduce-transparency #modal-root > div.fixed > div.bg-white,
 html.dark.sensoory-reduce-transparency .hero-mood-card div.rounded-3xl.bg-white\/95 {
   background-color: #1E1E1C !important;
