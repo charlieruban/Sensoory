@@ -130,7 +130,7 @@ def verify_live_browser():
             h1_text = page.locator("main h1").first.inner_text() if page.locator("main h1").count() else ""
             results["checks"][f"route_{route_name}"] = {"path": page.evaluate("() => location.pathname"), "h1": h1_text[:80]}
 
-        page.goto(f"{BASE_URL}/blog/why-does-the-cold-side-of-the-pillow-feel-so-good/", wait_until="domcontentloaded", timeout=45000)
+        page.goto(f"{BASE_URL}/blog/why-does-a-cold-pillow-feel-so-good/", wait_until="domcontentloaded", timeout=45000)
         page.wait_for_selector("#story-audio-player", timeout=20000)
         audio_visible = page.locator("#story-audio-player").is_visible()
         results["checks"]["storyAudioPlayer"] = {"visible": audio_visible}
