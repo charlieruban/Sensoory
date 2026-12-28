@@ -1,0 +1,57 @@
+name: Capture Glassmorphism Preview Screenshots
+
+on:
+  push:
+    branches:
+      - design/glassmorphism-preview
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: design/glassmorphism-preview
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install pinned build dependencies via npm ci
+        run: npm ci
+
+      - name: Compile web assets and build SEO dist/
+        run: npm run build:web
+
+      - name: Install Python Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install chromium
+
+      - name: Run glassmorphism preview verification and capture before/after screenshots
+        env:
+          GLASS_PREVIEW_OUT_DIR: docs/previews/glassmorphism-preview
+        run: |
+          set -o pipefail
+          if ! python3 tests/glassmorphism-preview.spec.py 2>&1 | tee ci-glass-preview.log; then
+            TAIL_MSG=$(tail -n 20 ci-glass-preview.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=GlassPreviewCaptureFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
+      - name: Commit captured before/after preview screenshots to preview branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/previews/glassmorphism-preview/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(preview): capture real before/after glassmorphism screenshots [skip ci]"
+            git push origin HEAD:design/glassmorphism-preview
+          fi
