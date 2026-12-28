@@ -39,7 +39,7 @@ jobs:
           python3 -m pip install --upgrade pip playwright
           python3 -m playwright install chromium
 
-      - name: Run Phase 1B compiled SEO, offline, font, and responsive verification
+      - name: Run compiled SEO, offline, font, and responsive verification
         env:
           PHASE1B_SCREENSHOTS_DIR: ci-screenshots
           PHASE1B_REPORT_JSON: ci-phase1b-report.json
@@ -61,42 +61,64 @@ jobs:
           fi
           cat ci-cache-report.json
 
-      - name: Build Android www/ and debug APK to measure sizes
+      - name: Run Phase 2A native Android shell verification suite
+        run: |
+          set -o pipefail
+          if ! python3 tests/phase2a-native-shell.spec.py > ci-phase2a-report.json 2>ci-phase2a.err; then
+            TAIL_MSG=$(tail -n 15 ci-phase2a.err | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=Phase2ANativeFailed::${TAIL_MSG}"
+            exit 1
+          fi
+          cat ci-phase2a-report.json
+
+      - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug + Release APKs
         run: |
           npm run build:android-www
           WWW_BYTES=$(du -sb www | awk '{print $1}')
           echo "ANDROID_WWW_BYTES=$WWW_BYTES" >> "$GITHUB_ENV"
-          mkdir -p cap-android
-          cd cap-android
-          npm init -y >/dev/null
-          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 >/dev/null
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.sensoory.app",
-            "appName": "Sensoory",
-            "webDir": "../www",
-            "backgroundColor": "#FAF9F5",
-            "server": { "androidScheme": "https" }
-          }
-          EOF
-          npx cap add android >/dev/null
-          npx cap sync android >/dev/null
+          npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk ../../Sensoory-Android-PR.apk
-          APK_BYTES=$(stat -c%s ../../Sensoory-Android-PR.apk)
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease
+          cp app/build/outputs/apk/debug/app-debug.apk ../Sensoory-Android-PR.apk
+          APK_BYTES=$(stat -c%s ../Sensoory-Android-PR.apk)
           echo "ANDROID_APK_BYTES=$APK_BYTES" >> "$GITHUB_ENV"
-          echo "www bytes: $WWW_BYTES, apk bytes: $APK_BYTES"
+          if [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
+            REL_BYTES=$(stat -c%s app/build/outputs/apk/release/app-release-unsigned.apk)
+            echo "ANDROID_RELEASE_APK_BYTES=$REL_BYTES" >> "$GITHUB_ENV"
+          elif [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            REL_BYTES=$(stat -c%s app/build/outputs/apk/release/app-release.apk)
+            echo "ANDROID_RELEASE_APK_BYTES=$REL_BYTES" >> "$GITHUB_ENV"
+          fi
+          cd ..
+          python3 - << 'PY'
+          import zipfile
+          with zipfile.ZipFile('Sensoory-Android-PR.apk') as z:
+              names = set(z.namelist())
+              for req in [
+                  'AndroidManifest.xml',
+                  'assets/public/index.html',
+                  'assets/public/app.js',
+                  'assets/public/tailwind.min.css',
+                  'assets/public/fonts.css',
+                  'assets/public/icons.js',
+                  'assets/public/vendor/firebase.bundle.js',
+                  'assets/public/data/experiences.json',
+              ]:
+                  assert req in names, f"Missing APK entry: {req}"
+              assert not [n for n in names if n.endswith('.mp3')], "Unexpected MP3s in APK"
+              print(f"Verified APK entries: {len(names)}")
+          PY
 
       - name: Upload CI verification screenshots and reports
         uses: actions/upload-artifact@v4
         with:
-          name: phase1b-verification-artifacts
+          name: pr-verification-artifacts
           path: |
             ci-screenshots/
             ci-phase1b-report.json
             ci-cache-report.json
+            ci-phase2a-report.json
 
       - name: Upload Android PR APK
         uses: actions/upload-artifact@v4
@@ -113,8 +135,10 @@ jobs:
           import json, os
           p1b = json.load(open('ci-phase1b-report.json'))
           cache = json.load(open('ci-cache-report.json'))
+          p2a = json.load(open('ci-phase2a-report.json'))
           www_b = int(os.environ.get('ANDROID_WWW_BYTES', '0'))
           apk_b = int(os.environ.get('ANDROID_APK_BYTES', '0'))
+          rel_b = int(os.environ.get('ANDROID_RELEASE_APK_BYTES', '0'))
           sz = p1b['audit']['sizes']
           lines = [
               "### CI Verification Report (GitHub Actions `ubuntu-latest`)",
@@ -123,7 +147,9 @@ jobs:
               f"- **Commit:** `${{ github.sha }}`",
               f"- **SEO Audit:** {p1b['audit']['htmlFiles']} HTML files | {p1b['audit']['sitemapUrls']} sitemap URLs ({p1b['audit']['sitemapNonTrailing']} non-trailing) | GA errors: {p1b['audit']['gaWrong']} | GTM: {p1b['audit']['gtm']} | noindex: {p1b['audit']['noindex']} | bad links: {p1b['audit']['badLinks']} | CDN leaks: {p1b['audit']['cdnLeaks']} | SW v7 precache: {p1b['audit']['swCacheV7'] and p1b['audit']['swPrecachesAll']}",
               f"- **Runtime Forbidden CDN Requests:** {p1b['browser']['forbiddenRequests']} | **JS Errors:** {len(p1b['browser']['errors'])}",
-              f"- **Cache-Safety Suite:** {len(cache['passed'])}/8 passed (`{', '.join(cache['passed'])}`), errors: {len(cache['errors'])}",
+              f"- **Cache-Safety Suite:** {len(cache['passed'])}/8 passed, errors: {len(cache['errors'])}",
+              f"- **Phase 2A Native Shell Suite:** passed (assetLinks={p2a['assetLinks']['packageName']}, splashHidden={p2a['checks']['coldStart']['splashHidden']}, darkBarSync={p2a['checks']['darkBarSync']['isDark']}, shares={len(p2a['checks']['nativeShareStory'])}, haptics={len(p2a['checks']['hapticsAfterRating'])}, externalBrowser={len(p2a['checks']['externalBrowser'])}, backPriority=OK, offlineBanner=OK)",
+              f"- **Android Gradle Build:** `testDebugUnitTest` + `assembleDebug` + `assembleRelease` PASSED",
               "",
               "| Asset | Raw Bytes | Gzip Bytes |",
               "| :--- | ---: | ---: |",
@@ -132,17 +158,12 @@ jobs:
               f"| `app.css` | {sz['appCss']['raw']} | {sz['appCss']['gzip']} |",
               f"| `mobile-adaptive.css` | {sz['mobileAdaptiveCss']['raw']} | {sz['mobileAdaptiveCss']['gzip']} |",
               f"| `icons.js` | {sz['iconsJs']['raw']} | {sz['iconsJs']['gzip']} |",
-              f"| `app.js` (minified) | {sz['appJsMinified']['raw']} | {sz['appJsMinified']['gzip']} |",
+              f"| `app.js` (bundled + minified) | {sz['appJsMinified']['raw']} | {sz['appJsMinified']['gzip']} |",
               f"| `vendor/firebase.bundle.js` | {sz['firebaseBundleJs']['raw']} | {sz['firebaseBundleJs']['gzip']} |",
-              f"| `sensory-engine.js` | {sz['sensoryEngineJs']['raw']} | {sz['sensoryEngineJs']['gzip']} |",
               f"| Self-hosted WOFF2 fonts ({sz['fontsWoff2Count']} files) | {sz['fontsWoff2RawTotal']} | {sz['fontsWoff2RawTotal']} (WOFF2) |",
               f"| **Android `www/` total** | **{www_b}** ({www_b/1048576:.2f} MiB) | N/A |",
               f"| **Android Debug APK** | **{apk_b}** ({apk_b/1048576:.2f} MiB) | N/A |",
-              "",
-              "**Browser Checks JSON:**",
-              "```json",
-              json.dumps(p1b['browser']['checks'], indent=2),
-              "```"
+              f"| **Android Release APK (R8 shrunk)** | **{rel_b}** ({rel_b/1048576:.2f} MiB) | N/A |",
           ]
           print("\n".join(lines))
           PY
