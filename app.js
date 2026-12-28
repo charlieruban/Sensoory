@@ -66,17 +66,24 @@
     let lastSignedInUid = null;
     let authTransitionLock = false;
 
-    function resolveLocalFirebaseBundleUrl() {
+    let firebaseImportAttempt = 0;
+
+    function resolveLocalFirebaseBundleUrl(isRetry = false) {
+      let baseUrl = '/vendor/firebase.bundle.js';
       try {
         if (typeof document !== 'undefined') {
           const link = document.querySelector('link[data-sensoory-firebase]');
           if (link) {
             const href = link.getAttribute('href');
-            if (href) return href;
+            if (href) baseUrl = href;
           }
         }
       } catch (e) {}
-      return '/vendor/firebase.bundle.js';
+      if (isRetry) {
+        const sep = baseUrl.includes('?') ? '&' : '?';
+        return `${baseUrl}${sep}retry=${firebaseImportAttempt}`;
+      }
+      return baseUrl;
     }
 
     function isNativeCapacitorRuntime() {
@@ -146,7 +153,8 @@
         if (!firebaseConfig || !firebaseConfig.apiKey) return false;
         try {
           if (!firebaseSdkModulesLoaded) {
-            const fbMod = await import(resolveLocalFirebaseBundleUrl());
+            firebaseImportAttempt += 1;
+            const fbMod = await import(resolveLocalFirebaseBundleUrl(firebaseImportAttempt > 1));
 
             initializeApp = fbMod.initializeApp;
             deleteApp = fbMod.deleteApp || null;
