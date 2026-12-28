@@ -204,6 +204,7 @@ async function main() {
       'icons.js',
       'mobile-adaptive.css',
       'android-shell.css',
+      'glassmorphism-preview.css',
       'sensory-engine.js',
       'manifest.json',
       'sw.js',
@@ -252,6 +253,7 @@ async function main() {
       .replace('src="/icons.js"', `src="/icons.js?v=${hashRoot('icons.js')}"`)
       .replace('href="/mobile-adaptive.css"', `href="/mobile-adaptive.css?v=${hashRoot('mobile-adaptive.css')}"`)
       .replace('href="/android-shell.css"', `href="/android-shell.css?v=${hashRoot('android-shell.css')}"`)
+      .replace('href="/glassmorphism-preview.css"', `href="/glassmorphism-preview.css?v=${hashRoot('glassmorphism-preview.css')}"`)
       .replace('src="/sensory-engine.js"', `src="/sensory-engine.js?v=${hashRoot('sensory-engine.js')}"`)
       .replace('href="/fonts/inter-latin-400-normal.woff2"', `href="${fontManifest['inter-latin-400-normal.woff2'].url}"`)
       .replace('href="/fonts/plus-jakarta-sans-latin-700-normal.woff2"', `href="${fontManifest['plus-jakarta-sans-latin-700-normal.woff2'].url}"`)

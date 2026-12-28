@@ -258,6 +258,7 @@ async function main() {
     iconsJs: hashFile('icons.js'),
     mobileCss: hashFile('mobile-adaptive.css'),
     androidShellCss: hashFile('android-shell.css'),
+    glassPreviewCss: hashFile('glassmorphism-preview.css'),
     sensoryJs: hashFile('sensory-engine.js'),
     firebaseBundle: buildManifest.assets.firebaseBundle.hash,
     fontInter400: buildManifest.fonts['inter-latin-400-normal.woff2'].hash,
@@ -278,6 +279,7 @@ async function main() {
     iconsJs: `/icons.js?v=${assetHashes.iconsJs}`,
     mobileCss: `/mobile-adaptive.css?v=${assetHashes.mobileCss}`,
     androidShellCss: `/android-shell.css?v=${assetHashes.androidShellCss}`,
+    glassPreviewCss: `/glassmorphism-preview.css?v=${assetHashes.glassPreviewCss}`,
     sensoryJs: `/sensory-engine.js?v=${assetHashes.sensoryJs}`,
     firebaseBundle: `/vendor/firebase.bundle.js?v=${assetHashes.firebaseBundle}`,
     fontInter400: `/fonts/inter-latin-400-normal.woff2?v=${assetHashes.fontInter400}`,
@@ -304,6 +306,7 @@ async function main() {
     .replace('src="/icons.js"', `src="${versionedUrls.iconsJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
     .replace('href="/android-shell.css"', `href="${versionedUrls.androidShellCss}"`)
+    .replace('href="/glassmorphism-preview.css"', `href="${versionedUrls.glassPreviewCss}"`)
     .replace('src="/sensory-engine.js"', `src="${versionedUrls.sensoryJs}"`)
     .replace('href="/vendor/firebase.bundle.js"', `href="${versionedUrls.firebaseBundle}"`)
     .replace('href="/fonts/inter-latin-400-normal.woff2"', `href="${versionedUrls.fontInter400}"`)
@@ -315,7 +318,7 @@ async function main() {
     .replace('href="/data/art-themes.json"', `href="${versionedUrls.dataArtThemes}"`);
 
   const htmlCheckedKeys = [
-    'fontsCss', 'tailwindCss', 'appCss', 'appJs', 'iconsJs', 'mobileCss', 'androidShellCss', 'sensoryJs',
+    'fontsCss', 'tailwindCss', 'appCss', 'appJs', 'iconsJs', 'mobileCss', 'androidShellCss', 'glassPreviewCss', 'sensoryJs',
     'firebaseBundle', 'fontInter400', 'fontJakarta700',
     'dataExperiences', 'dataLists', 'dataCountries', 'dataBlogPosts', 'dataArtThemes'
   ];
@@ -363,6 +366,7 @@ async function main() {
     .replace("'/icons.js'", `'${versionedUrls.iconsJs}'`)
     .replace("'/mobile-adaptive.css'", `'${versionedUrls.mobileCss}'`)
     .replace("'/android-shell.css'", `'${versionedUrls.androidShellCss}'`)
+    .replace("'/glassmorphism-preview.css'", `'${versionedUrls.glassPreviewCss}'`)
     .replace("'/sensory-engine.js'", `'${versionedUrls.sensoryJs}'`)
     .replace("'/vendor/firebase.bundle.js'", `'${versionedUrls.firebaseBundle}'`)
     .replace("'/fonts/inter-latin-400-normal.woff2'", `'${versionedUrls.fontInter400}'`)

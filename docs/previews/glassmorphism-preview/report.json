@@ -1,0 +1,242 @@
+{
+  "audit": {
+    "htmlFiles": 843,
+    "cssRawBytes": 30144,
+    "cssGzipBytes": 5245,
+    "sitemapUrls": 51,
+    "sitemapNonTrailing": 0,
+    "gaWrong": 0,
+    "gtm": 0,
+    "noindex": 0,
+    "cdnLeaks": 0,
+    "missingGlassLink": 0,
+    "swPrecachesGlass": true,
+    "contrast": {
+      "bodyOnCream": 15.1,
+      "mutedOnWhite": 6.72,
+      "mutedOnCream": 6.38,
+      "butterInkOnSoftButter": 8.41,
+      "charcoalOnButter": 11.45,
+      "darkTextOnCharcoal": 15.03,
+      "darkMutedOnCharcoal": 8.02,
+      "roseOnWhite": 6.29
+    }
+  },
+  "screenshots": {
+    "before": {
+      "mobileHome390": "before-mobile-home-390.png",
+      "desktopHome1440": "before-desktop-home-1440.png",
+      "experiences1440": "before-experiences-1440.png",
+      "calendar1440": "before-calendar-1440.png",
+      "profile1440": "before-profile-1440.png"
+    },
+    "after": {
+      "mobileHome390": "after-mobile-home-390.png",
+      "desktopHome1440": "after-desktop-home-1440.png",
+      "experiences1440": "after-experiences-1440.png",
+      "calendar1440": "after-calendar-1440.png",
+      "profile1440": "after-profile-1440.png"
+    },
+    "extra": {
+      "width360": "after-width-360.png",
+      "plusSheet390": "after-plus-sheet-390.png",
+      "width430": "after-width-430.png",
+      "width768": "after-width-768.png",
+      "searchDropdown1440": "after-search-dropdown-1440.png",
+      "signinModal1440": "after-signin-modal-1440.png",
+      "darkHome1440": "after-dark-home-1440.png"
+    }
+  },
+  "widths": {
+    "360": {
+      "viewportWidth": 360,
+      "overflow": false,
+      "headerHeight": 61,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "390": {
+      "viewportWidth": 390,
+      "overflow": false,
+      "headerHeight": 61,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "430": {
+      "viewportWidth": 430,
+      "overflow": false,
+      "headerHeight": 61,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "768": {
+      "viewportWidth": 768,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "1440": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    }
+  },
+  "routes": {
+    "experiences": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "blur(8px) saturate(1.25)",
+      "scrollVerifiedY": 900
+    },
+    "experience-detail": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "calendar": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "profile": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "discover": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "none"
+    },
+    "lists": {
+      "viewportWidth": 1440,
+      "overflow": false,
+      "headerHeight": 65,
+      "headerOverlap": false,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "mobileNavTruncated": [],
+      "mobileNavOverlap": false,
+      "nestedBlurCount": 0,
+      "cardBlur": "blur(8px) saturate(1.25)"
+    }
+  },
+  "interactions": {
+    "plusSheet390": {
+      "visible": true,
+      "blur": "blur(10px) saturate(1.25)",
+      "buttonCount": 3,
+      "minBtnHeight": 24,
+      "overflow": false
+    },
+    "selectedFeelingChip": {
+      "ariaPressed": "true",
+      "borderWidth": "2px",
+      "borderColor": "rgb(34, 34, 34)",
+      "color": "rgb(34, 34, 34)",
+      "bgImage": "linear-gradient(145deg, rgba(244, 212, 108, 0.98), rgba(235, 200, 88, 0.95))",
+      "checkVisible": true,
+      "height": 64
+    },
+    "searchDropdown": {
+      "visible": true,
+      "blur": "blur(14px) saturate(1.4)",
+      "bg": "rgba(255, 255, 255, 0.96)"
+    },
+    "signinModal": {
+      "visible": true,
+      "blur": "blur(14px) saturate(1.4)",
+      "inputs": 2,
+      "overflow": false
+    }
+  },
+  "accessibility": {
+    "reducedTransparency": {
+      "headerBlur": "none",
+      "headerBg": "rgb(250, 249, 245)",
+      "heroPanelBlur": "none",
+      "heroPanelBg": "rgb(255, 255, 255)",
+      "ambientBeforeDisplay": "none"
+    },
+    "reducedMotion": {
+      "chipTransitionDuration": "1e-05s"
+    },
+    "supportsFallbackPresent": true
+  },
+  "errors": [],
+  "forbiddenRequests": []
+}

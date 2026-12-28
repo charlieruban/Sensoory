@@ -96,6 +96,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run glassmorphism preview responsive, contrast & accessibility suite
+        env:
+          GLASS_PREVIEW_OUT_DIR: ci-screenshots/glassmorphism-preview
+        run: |
+          set -o pipefail
+          if ! python3 tests/glassmorphism-preview.spec.py 2>&1 | tee ci-glass-preview.log; then
+            TAIL_MSG=$(tail -n 20 ci-glass-preview.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=GlassPreviewVerifyFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
       - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug APK, Release APK & Release AAB
         run: |
           npm run build:android-www
@@ -129,6 +140,7 @@ jobs:
                   'assets/public/app.js',
                   'assets/public/tailwind.min.css',
                   'assets/public/android-shell.css',
+                  'assets/public/glassmorphism-preview.css',
                   'assets/public/fonts.css',
                   'assets/public/icons.js',
                   'assets/public/vendor/firebase.bundle.js',
