@@ -520,7 +520,7 @@ def main():
             pd.evaluate("() => window.Sensoory.navigate('home')")
             pd.wait_for_timeout(250)
             pd.evaluate("() => document.documentElement.classList.add('sensoory-reduce-transparency')")
-            pd.wait_for_timeout(150)
+            pd.wait_for_timeout(350)
             rt_check = pd.evaluate("""() => {
                 const h = document.querySelector('header.sticky');
                 const heroPanel = document.querySelector('.hero-mood-card div.rounded-3xl.bg-white\\\\/95');
@@ -537,6 +537,7 @@ def main():
             assert rt_check["heroPanelBlur"] == "none", rt_check
             assert rt_check["ambientBeforeDisplay"] == "none", rt_check
             assert rt_check["headerBg"] == "rgb(250, 249, 245)", rt_check
+            assert rt_check["heroPanelBg"] == "rgb(255, 255, 255)", rt_check
             pd.evaluate("() => document.documentElement.classList.remove('sensoory-reduce-transparency')")
 
             pd.emulate_media(reduced_motion="reduce")
