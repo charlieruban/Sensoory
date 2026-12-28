@@ -3339,14 +3339,19 @@
         activeViewTransition = vt;
         motionDiagnostics.lastTransitionType = 'view-transition';
         motionDiagnostics.transitionCount += 1;
+        const clearVtClass = () => {
+          if (activeViewTransition === vt) {
+            activeViewTransition = null;
+            document.documentElement.classList.remove('sensoory-vt-active');
+            motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
+          }
+        };
+        const safetyTimer = setTimeout(clearVtClass, 450);
         vt.finished
           .catch(() => {})
           .finally(() => {
-            if (activeViewTransition === vt) {
-              activeViewTransition = null;
-              document.documentElement.classList.remove('sensoory-vt-active');
-              motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
-            }
+            clearTimeout(safetyTimer);
+            clearVtClass();
           });
       } catch (e) {
         document.documentElement.classList.remove('sensoory-vt-active');

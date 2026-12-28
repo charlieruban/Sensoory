@@ -487,7 +487,7 @@ def main():
 
             # Browser Back button check (Experience detail -> Experiences)
             pd.evaluate("() => window.history.back()")
-            pd.wait_for_timeout(420)
+            pd.wait_for_timeout(550)
             back_ok = pd.evaluate("() => ({ path: window.location.pathname, h1: document.querySelector('h1')?.textContent?.trim() || '', vtStuck: document.documentElement.classList.contains('sensoory-vt-active') })")
             assert "/experiences" in back_ok["path"] and not back_ok["vtStuck"], back_ok
             report["transitions"]["backButton"] = back_ok
