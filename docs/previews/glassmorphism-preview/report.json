@@ -1,8 +1,8 @@
 {
   "audit": {
     "htmlFiles": 843,
-    "cssRawBytes": 28988,
-    "cssGzipBytes": 5106,
+    "cssRawBytes": 30144,
+    "cssGzipBytes": 5245,
     "sitemapUrls": 51,
     "sitemapNonTrailing": 0,
     "gaWrong": 0,
@@ -214,8 +214,8 @@
     },
     "searchDropdown": {
       "visible": true,
-      "blur": "blur(8px) saturate(1.25)",
-      "bg": "rgba(255, 255, 255, 0.8)"
+      "blur": "blur(14px) saturate(1.4)",
+      "bg": "rgba(255, 255, 255, 0.96)"
     },
     "signinModal": {
       "visible": true,
