@@ -1,20 +1,31 @@
 {
   "name": "sensoory-web",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Sensoory shared offline-first web and mobile asset build",
+  "description": "Sensoory shared offline-first web and native Android/iOS build",
   "scripts": {
     "build:assets": "node scripts/build-web.mjs --out=.build-assets",
     "build:web": "node scripts/build-web.mjs --out=.build-assets && node generate-seo.mjs",
     "build:android-www": "node scripts/build-web.mjs --out=www --mobile=android",
-    "build:ios-www": "node scripts/build-web.mjs --out=www --mobile=ios"
+    "build:ios-www": "node scripts/build-web.mjs --out=www --mobile=ios",
+    "cap:sync:android": "npx cap sync android"
   },
   "dependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/browser": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/haptics": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "@capacitor/splash-screen": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0",
     "@fontsource/inter": "5.1.1",
     "@fontsource/plus-jakarta-sans": "5.1.1",
     "firebase": "11.6.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^8.0.0",
     "esbuild": "0.24.2",
     "tailwindcss": "3.4.17"
   }

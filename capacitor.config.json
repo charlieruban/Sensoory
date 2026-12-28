@@ -1,0 +1,33 @@
+{
+  "appId": "com.sensoory.app",
+  "appName": "Sensoory",
+  "webDir": "www",
+  "backgroundColor": "#FAF9F5",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#FAF9F5",
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DEFAULT",
+      "hidden": false,
+      "animation": "NONE"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 250,
+      "launchAutoHide": false,
+      "backgroundColor": "#FAF9F5",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_INSIDE",
+      "showSpinner": false,
+      "splashFullScreen": false,
+      "splashImmersive": false
+    }
+  }
+}
