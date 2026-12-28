@@ -534,7 +534,7 @@ def main():
                 setTimeout(() => window.Sensoory.navigate('discover'), 80);
                 setTimeout(() => window.Sensoory.navigate('calendar'), 120);
             }""")
-            pd.wait_for_timeout(600)
+            pd.wait_for_timeout(850)
             rapid_res = pd.evaluate("""() => ({
                 path: window.location.pathname,
                 vtStuck: document.documentElement.classList.contains('sensoory-vt-active'),

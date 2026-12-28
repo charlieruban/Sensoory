@@ -3346,7 +3346,7 @@
             motionDiagnostics.lastTransitionMs = Math.round(performance.now() - t0);
           }
         };
-        const safetyTimer = setTimeout(clearVtClass, 450);
+        const safetyTimer = setTimeout(clearVtClass, 380);
         vt.finished
           .catch(() => {})
           .finally(() => {
