@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sensoory</string>
+    <string name="title_activity_main">Sensoory</string>
+    <string name="package_name">com.sensoory.app</string>
+    <string name="custom_url_scheme">com.sensoory.app</string>
+</resources>
