@@ -42,6 +42,7 @@ def audit_dist_files():
     bad_jsonld = 0
     cdn_leaks = 0
     missing_local_assets = 0
+    missing_social_image = 0
 
     for fp in html_files:
         s = open(fp, "r", encoding="utf-8").read()
@@ -62,6 +63,16 @@ def audit_dist_files():
             or not re.search(r'href="/vendor/firebase\.bundle\.js\?v=[0-9a-f]{8}"', s)
         ):
             missing_local_assets += 1
+        if (
+            'property="og:image" content="https://sensoory.com/og-image.jpg"' not in s
+            or 'property="og:image:width" content="1200"' not in s
+            or 'property="og:image:height" content="630"' not in s
+            or 'property="og:image:alt" content="Sensoory. Movies have Letterboxd. Feelings have Sensoory."' not in s
+            or 'name="twitter:card" content="summary_large_image"' not in s
+            or 'name="twitter:image" content="https://sensoory.com/og-image.jpg"' not in s
+            or 'name="twitter:image:alt" content="Sensoory. Movies have Letterboxd. Feelings have Sensoory."' not in s
+        ):
+            missing_social_image += 1
         for m in re.finditer(r'href="(/[^"#?]*)"', s):
             h = m.group(1)
             if h == "/" or re.search(r"\.[a-z0-9]{2,5}$", h, re.I):
@@ -73,6 +84,11 @@ def audit_dist_files():
                 json.loads(m.group(1))
             except Exception:
                 bad_jsonld += 1
+
+    og_img_path = os.path.join(DIST_DIR, "og-image.jpg")
+    assert os.path.isfile(og_img_path), "dist/og-image.jpg missing"
+    og_img_bytes = open(og_img_path, "rb").read()
+    assert og_img_bytes[:2] == b"\xff\xd8" and len(og_img_bytes) > 10000, "dist/og-image.jpg invalid JPEG"
 
     sitemap = open(os.path.join(DIST_DIR, "sitemap.xml"), "r", encoding="utf-8").read()
     locs = re.findall(r"<loc>(.*?)</loc>", sitemap)
@@ -97,6 +113,8 @@ def audit_dist_files():
         "badJsonLd": bad_jsonld,
         "cdnLeaks": cdn_leaks,
         "missingLocalAssets": missing_local_assets,
+        "missingSocialImage": missing_social_image,
+        "ogImageBytes": len(og_img_bytes),
         "swCacheV7": "sensoory-v7-" in sw_txt,
         "swPrecachesAll": all(
             token in sw_txt
@@ -125,7 +143,7 @@ def audit_dist_files():
     assert audit["sitemapUrls"] == 51 and audit["sitemapNonTrailing"] == 0, audit
     assert audit["gaWrong"] == 0 and audit["gtm"] == 0 and audit["noindex"] == 0, audit
     assert audit["badLinks"] == 0 and audit["badJsonLd"] == 0, audit
-    assert audit["cdnLeaks"] == 0 and audit["missingLocalAssets"] == 0, audit
+    assert audit["cdnLeaks"] == 0 and audit["missingLocalAssets"] == 0 and audit["missingSocialImage"] == 0, audit
     assert audit["swCacheV7"] and audit["swPrecachesAll"], audit
     return audit
 
