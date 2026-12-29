@@ -85,5 +85,5 @@ jobs:
             echo "::error title=LiveVerifyFailed::${TAIL_MSG}"
             exit 1
           fi
-          SUMMARY=$(python3 -c 'import json; d=json.load(open("ci-live-verify.json")); print("OK sitemap=", d["http"]["sitemapCount"], "gaScript=", d["http"]["gaScriptCount"], "homeBytes=", d["http"]["homeBytes"], "sw=", d["browser"]["checks"]["serviceWorker"].get("activeKey"), "forbidden=", len(d["browser"]["forbiddenRequests"]), "jsErr=", len(d["browser"]["jsErrors"]), "darkBg=", d["browser"]["checks"]["darkModeBg"])')
+          SUMMARY=$(python3 -c 'import json; d=json.load(open("ci-live-verify.json")); print("OK sitemap=", d["http"]["sitemapCount"], "gaScript=", d["http"]["gaScriptCount"], "homeBytes=", d["http"]["homeBytes"], "ogImg=", d["http"]["ogImageStatus"], "ogBytes=", d["http"]["ogImageBytes"], "ogTags=", d["http"]["ogTagsVerified"], "sw=", d["browser"]["checks"]["serviceWorker"].get("activeKey"), "forbidden=", len(d["browser"]["forbiddenRequests"]), "jsErr=", len(d["browser"]["jsErrors"]), "darkBg=", d["browser"]["checks"]["darkModeBg"])')
           echo "::notice title=LiveSiteVerified::${SUMMARY}"

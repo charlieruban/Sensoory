@@ -47,6 +47,32 @@ def verify_sitemap_and_html():
     gtm_count = home_html.count("googletagmanager.com/gtm.js")
     noindex_count = len(re.findall(r"noindex", home_html, re.I))
 
+    required_social_tags = [
+        'property="og:image" content="https://sensoory.com/og-image.jpg"',
+        'property="og:image:width" content="1200"',
+        'property="og:image:height" content="630"',
+        'property="og:image:alt" content="Sensoory. Movies have Letterboxd. Feelings have Sensoory."',
+        'name="twitter:card" content="summary_large_image"',
+        'name="twitter:image" content="https://sensoory.com/og-image.jpg"',
+        'name="twitter:image:alt" content="Sensoory. Movies have Letterboxd. Feelings have Sensoory."',
+    ]
+    for tag in required_social_tags:
+        assert tag in home_html, f"Missing live homepage social meta tag: {tag}"
+
+    exp_status, exp_html = fetch_text(f"{BASE_URL}/experiences/")
+    assert exp_status == 200, f"experiences status {exp_status}"
+    for tag in required_social_tags:
+        assert tag in exp_html, f"Missing live /experiences/ social meta tag: {tag}"
+
+    og_req = urllib.request.Request(f"{BASE_URL}/og-image.jpg", headers={"User-Agent": "SensooryLiveVerifier/1.0"})
+    with urllib.request.urlopen(og_req, timeout=20) as og_resp:
+        og_status = og_resp.status
+        og_ctype = og_resp.headers.get("Content-Type", "")
+        og_bytes = og_resp.read()
+    assert og_status == 200, f"og-image.jpg status {og_status}"
+    assert "image/jpeg" in og_ctype.lower(), f"Unexpected og-image.jpg Content-Type: {og_ctype}"
+    assert og_bytes[:2] == b"\xff\xd8" and len(og_bytes) > 10000, f"Invalid live og-image.jpg bytes: {len(og_bytes)}"
+
     ota_status, ota_raw = fetch_text(f"{BASE_URL}/ota/android/production/manifest.json")
     assert ota_status == 200, f"OTA manifest status {ota_status}"
     ota_manifest = json.loads(ota_raw)
@@ -60,6 +86,9 @@ def verify_sitemap_and_html():
         "gtmCount": gtm_count,
         "noindexCount": noindex_count,
         "homeBytes": len(home_html.encode("utf-8")),
+        "ogImageStatus": og_status,
+        "ogImageBytes": len(og_bytes),
+        "ogTagsVerified": len(required_social_tags),
         "otaBundleVersion": ota_manifest.get("bundleVersion"),
         "otaSizeBytes": ota_manifest.get("sizeBytes"),
     }
