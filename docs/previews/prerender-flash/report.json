@@ -1,0 +1,221 @@
+{
+  "audit": {
+    "htmlFiles": 843,
+    "homeHtmlBytes": 20730,
+    "criticalCssRawBytes": 3512,
+    "criticalCssGzipBytes": 1244,
+    "swCacheV8": true,
+    "sitemapUrls": 51,
+    "sitemapNonTrailing": 0,
+    "gaWrong": 0,
+    "gtm": 0,
+    "noindex": 0,
+    "cdnLeaks": 0,
+    "missingBootShell": 0,
+    "missingCriticalCss": 0,
+    "missingModulepreload": 0
+  },
+  "coldLoad": {
+    "desktop-1440": {
+      "midBoot": {
+        "jsBootingClass": true,
+        "shellVisible": true,
+        "shellBg": "rgb(250, 249, 245)",
+        "prerenderHidden": true,
+        "bodyBg": "rgb(250, 249, 245)"
+      },
+      "postBoot": {
+        "appReadyClass": true,
+        "jsBootingStillSet": false,
+        "shellStillInDom": false,
+        "prerenderStillInDom": false,
+        "hasHeroMoodCard": true,
+        "overflow": false
+      }
+    },
+    "mobile-390": {
+      "midBoot": {
+        "jsBootingClass": true,
+        "shellVisible": true,
+        "shellBg": "rgb(250, 249, 245)",
+        "prerenderHidden": true,
+        "bodyBg": "rgb(250, 249, 245)"
+      },
+      "postBoot": {
+        "appReadyClass": true,
+        "jsBootingStillSet": false,
+        "shellStillInDom": false,
+        "prerenderStillInDom": false,
+        "hasHeroMoodCard": true,
+        "overflow": false
+      }
+    }
+  },
+  "noJsCrawler": {
+    "/": {
+      "shellHidden": true,
+      "prerenderVisible": true,
+      "h1Text": "Sensoory | Rate Human Feelings and Experiences",
+      "linkCount": 52
+    },
+    "/experiences/": {
+      "shellHidden": true,
+      "prerenderVisible": true,
+      "h1Text": "All Life Experiences (756)",
+      "linkCount": 775
+    },
+    "/blog/": {
+      "shellHidden": true,
+      "prerenderVisible": true,
+      "h1Text": "Sensoory Stories",
+      "linkCount": 11
+    },
+    "/countries/japan/": {
+      "shellHidden": true,
+      "prerenderVisible": true,
+      "h1Text": "Feelings of Japan",
+      "linkCount": 15
+    }
+  },
+  "directRoutes": {
+    "/": {
+      "path": "/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 6192
+    },
+    "/experiences/": {
+      "path": "/experiences/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 9823
+    },
+    "/discover/": {
+      "path": "/discover/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 652
+    },
+    "/calendar/": {
+      "path": "/calendar/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 509
+    },
+    "/lists/": {
+      "path": "/lists/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 11188
+    },
+    "/contact/": {
+      "path": "/contact/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 505
+    },
+    "/blog/": {
+      "path": "/blog/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 2986
+    },
+    "/countries/japan/": {
+      "path": "/countries/japan/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 3266
+    },
+    "/experience/accidentally-closing-a-document-without-saving-two-hours-of-work/": {
+      "path": "/experience/accidentally-closing-a-document-without-saving-two-hours-of-work/",
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "textLen": 1468
+    }
+  },
+  "widths": {
+    "360": {
+      "width": 360,
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "truncated": []
+    },
+    "390": {
+      "width": 390,
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "truncated": []
+    },
+    "430": {
+      "width": 430,
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "truncated": []
+    },
+    "768": {
+      "width": 768,
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "mobileNavVisible": true,
+      "mobileNavCount": 5,
+      "mobileNavMinTap": 44,
+      "truncated": []
+    },
+    "1440": {
+      "width": 1440,
+      "overflow": false,
+      "shellRemoved": true,
+      "prerenderRemoved": true,
+      "mobileNavVisible": false,
+      "mobileNavCount": 0,
+      "mobileNavMinTap": null,
+      "truncated": []
+    }
+  },
+  "interactions": {
+    "desktop": {
+      "chip": {
+        "ariaPressed": "true",
+        "hasRipple": true
+      },
+      "search": true,
+      "signIn": true,
+      "backPath": "/profile/"
+    },
+    "mobilePlusSheet390": true
+  },
+  "captures": [
+    "before-cold-load-desktop-1440.png",
+    "before-cold-load-mobile-390.png",
+    "after-cold-load-boot-desktop-1440.png",
+    "after-cold-load-ready-desktop-1440.png",
+    "after-cold-load-flow-desktop-1440.gif",
+    "after-cold-load-boot-mobile-390.png",
+    "after-cold-load-ready-mobile-390.png",
+    "after-cold-load-flow-mobile-390.gif"
+  ],
+  "errors": [],
+  "forbiddenRequests": []
+}
