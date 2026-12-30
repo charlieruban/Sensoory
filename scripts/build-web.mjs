@@ -249,6 +249,7 @@ async function main() {
       .replace('href="/fonts.css"', `href="${manifest.assets.fontsCss.url}"`)
       .replace('href="/tailwind.min.css"', `href="${manifest.assets.tailwindCss.url}"`)
       .replace('href="/vendor/firebase.bundle.js"', `href="${manifest.assets.firebaseBundle.url}"`)
+      .replace('href="/app.js"', `href="${manifest.assets.appJs.url}"`)
       .replace('src="/app.js"', `src="${manifest.assets.appJs.url}"`)
       .replace('href="/app.css"', `href="/app.css?v=${hashRoot('app.css')}"`)
       .replace('src="/icons.js"', `src="/icons.js?v=${hashRoot('icons.js')}"`)

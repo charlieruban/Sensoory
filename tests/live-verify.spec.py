@@ -58,11 +58,15 @@ def verify_sitemap_and_html():
     ]
     for tag in required_social_tags:
         assert tag in home_html, f"Missing live homepage social meta tag: {tag}"
+    assert 'id="sensoory-critical-css"' in home_html, "Missing inline critical CSS on live homepage"
+    assert 'id="sensoory-boot-shell"' in home_html, "Missing calm boot shell on live homepage"
+    assert 'id="sensoory-seo-prerender"' in home_html, "Missing prerender wrapper on live homepage"
 
     exp_status, exp_html = fetch_text(f"{BASE_URL}/experiences/")
     assert exp_status == 200, f"experiences status {exp_status}"
     for tag in required_social_tags:
         assert tag in exp_html, f"Missing live /experiences/ social meta tag: {tag}"
+    assert 'id="sensoory-boot-shell"' in exp_html and 'id="sensoory-seo-prerender"' in exp_html, "Missing boot shell on live /experiences/"
 
     og_req = urllib.request.Request(f"{BASE_URL}/og-image.jpg", headers={"User-Agent": "SensooryLiveVerifier/1.0"})
     with urllib.request.urlopen(og_req, timeout=20) as og_resp:

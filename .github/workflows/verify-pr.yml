@@ -118,6 +118,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run prerender-flash elimination, slow-4G cold-load & no-JS crawler suite
+        env:
+          PRERENDER_FLASH_OUT_DIR: ci-screenshots/prerender-flash
+        run: |
+          set -o pipefail
+          if ! python3 tests/prerender-flash.spec.py 2>&1 | tee ci-prerender-flash.log; then
+            TAIL_MSG=$(tail -n 20 ci-prerender-flash.log | tr '\n' ' ' | sed 's/%/%25/g')
+            echo "::error title=PrerenderFlashVerifyFailed::${TAIL_MSG}"
+            exit 1
+          fi
+
       - name: Build Android www/, sync committed android/ project, run JUnit & compile Debug APK, Release APK & Release AAB
         run: |
           npm run build:android-www

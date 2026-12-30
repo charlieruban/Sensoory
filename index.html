@@ -22,20 +22,66 @@
   <meta name="twitter:image:alt" content="Sensoory. Movies have Letterboxd. Feelings have Sensoory." />
   <title>Sensoory | Rate Human Feelings and Experiences</title>
   <script>
-    (function applyInitialTheme() {
+    (function applyInitialBootState() {
       try {
-        const saved = localStorage.getItem('sensoory_theme');
+        var root = document.documentElement;
+        root.classList.add('sensoory-js-booting');
+        var saved = localStorage.getItem('sensoory_theme');
         if (saved === 'dark') {
-          document.documentElement.classList.add('dark');
-          const meta = document.getElementById('theme-color-meta');
+          root.classList.add('dark');
+          var meta = document.getElementById('theme-color-meta');
           if (meta) meta.setAttribute('content', '#141413');
         }
         if (localStorage.getItem('sensoory_reduce_transparency') === '1') {
-          document.documentElement.classList.add('sensoory-reduce-transparency');
+          root.classList.add('sensoory-reduce-transparency');
         }
+        window.__sensooryBootFailsafe = setTimeout(function () {
+          if (!root.classList.contains('sensoory-app-ready')) {
+            root.classList.remove('sensoory-js-booting');
+            var pre = document.getElementById('sensoory-seo-prerender');
+            if (pre) pre.removeAttribute('aria-hidden');
+            var shell = document.getElementById('sensoory-boot-shell');
+            if (shell) shell.style.display = 'none';
+          }
+        }, 6000);
       } catch (e) {}
     })();
   </script>
+  <style id="sensoory-critical-css">
+    html,body{margin:0;padding:0;min-height:100%;background-color:#FAF9F5;color:#222222;font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+    html.dark,html.dark body{background-color:#141413;color:#F4F3EE}
+    #sensoory-boot-shell{display:none}
+    html.sensoory-js-booting #sensoory-seo-prerender{display:none!important}
+    html.sensoory-js-booting #sensoory-boot-shell,
+    #sensoory-boot-shell.sensoory-boot-fade-out{display:block;position:fixed;inset:0;z-index:120;background-color:#FAF9F5;background-image:radial-gradient(520px 380px at 10% 8%,rgba(246,217,120,.24),transparent 72%),radial-gradient(480px 360px at 88% 12%,rgba(220,235,247,.42),transparent 72%),radial-gradient(500px 400px at 18% 86%,rgba(216,238,227,.34),transparent 72%);overflow:hidden;opacity:1;transition:opacity 220ms cubic-bezier(0.22,1,0.36,1)}
+    html.dark.sensoory-js-booting #sensoory-boot-shell,
+    html.dark #sensoory-boot-shell.sensoory-boot-fade-out{background-color:#141413;background-image:radial-gradient(520px 380px at 12% 10%,rgba(246,217,120,.08),transparent 72%),radial-gradient(480px 360px at 88% 14%,rgba(126,168,204,.07),transparent 72%)}
+    #sensoory-boot-shell.sensoory-boot-fade-out{opacity:0;pointer-events:none}
+    .sbs-inner{max-width:80rem;margin:0 auto;padding:18px 16px 32px;box-sizing:border-box}
+    @media(min-width:640px){.sbs-inner{padding:20px 24px 40px}}
+    @media(min-width:1024px){.sbs-inner{padding:20px 32px 44px}}
+    .sbs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:20px;border-bottom:1px solid rgba(214,209,195,.45);margin-bottom:26px}
+    html.dark .sbs-head{border-bottom-color:rgba(255,255,255,.08)}
+    .sbs-brand{display:inline-flex;align-items:center;gap:10px;font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,sans-serif;font-weight:800;font-size:20px;letter-spacing:-0.025em;color:#222222}
+    html.dark .sbs-brand{color:#F4F3EE}
+    .sbs-hero{border-radius:24px;background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.88);box-shadow:0 8px 28px -14px rgba(34,34,34,.08);padding:28px 24px;margin-bottom:20px}
+    html.dark .sbs-hero{background:rgba(30,30,28,.82);border-color:rgba(255,255,255,.08)}
+    .sbs-grid{display:grid;grid-template-columns:1fr;gap:16px}
+    @media(min-width:640px){.sbs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(min-width:1024px){.sbs-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    .sbs-card{height:184px;border-radius:20px;background:rgba(255,255,255,.74);border:1px solid rgba(234,232,225,.85)}
+    html.dark .sbs-card{background:rgba(30,30,28,.78);border-color:rgba(255,255,255,.08)}
+    .sbs-bar{border-radius:999px;background:#EAE8E1;animation:sbsPulse 1.5s ease-in-out infinite}
+    html.dark .sbs-bar{background:#2C2C27}
+    @keyframes sbsPulse{0%,100%{opacity:.52}50%{opacity:.92}}
+    #sensoory-seo-prerender{max-width:52rem;margin:0 auto;padding:24px 20px 48px;line-height:1.65;color:#222222}
+    #sensoory-seo-prerender a{color:#5B4605;text-decoration:underline}
+    #sensoory-seo-prerender h1{font-size:1.85rem;line-height:1.2;margin:0.5rem 0 0.75rem}
+    #sensoory-seo-prerender h2{font-size:1.25rem;margin:1.5rem 0 0.5rem}
+    html.dark #sensoory-seo-prerender{color:#F4F3EE}
+    html.dark #sensoory-seo-prerender a{color:#F6D978}
+    @media(prefers-reduced-motion:reduce){.sbs-bar{animation:none;opacity:.75}#sensoory-boot-shell{transition:none}}
+  </style>
 
   <!-- Self-hosted Fonts: Inter & Plus Jakarta Sans (Latin WOFF2, font-display: swap) -->
   <link rel="preload" as="font" type="font/woff2" href="/fonts/inter-latin-400-normal.woff2" crossorigin />
@@ -45,8 +91,8 @@
   <!-- Compiled & Minified Tailwind CSS -->
   <link rel="stylesheet" href="/tailwind.min.css" />
 
-  <!-- Local Pinned SVG Icons (offline-first, replaces unpkg lucide@latest) -->
-  <script src="/icons.js"></script>
+  <!-- Local Pinned SVG Icons (offline-first, deferred so first paint is never blocked) -->
+  <script defer src="/icons.js"></script>
 
   <!-- Favicons -->
   <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -74,6 +120,7 @@
   <link rel="stylesheet" href="/android-shell.css" />
   <link rel="stylesheet" href="/glassmorphism-preview.css" />
   <link rel="stylesheet" href="/motion.css" />
+  <link rel="modulepreload" href="/app.js" />
   <link rel="modulepreload" href="/vendor/firebase.bundle.js" data-sensoory-firebase="1" />
   <link rel="preload" as="fetch" href="/data/experiences.json" crossorigin="anonymous" data-sensoory-dataset="experiences" />
   <link rel="preload" as="fetch" href="/data/lists.json" crossorigin="anonymous" data-sensoory-dataset="lists" />
@@ -106,36 +153,41 @@
 </head>
 <body class="min-h-screen flex flex-col pb-20 md:pb-0 selection:bg-[#F6D978] selection:text-[#222222]">
 
-  <!-- App Root -->
-  <div id="app" class="flex-1 flex flex-col">
-    <!-- Warm Editorial Skeleton Loading State -->
-    <div id="sensoory-boot-skeleton" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6" aria-busy="true" aria-label="Loading Sensoory">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5">
-          <svg class="w-8 h-8" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <path d="M32 7C17.2 7 8.5 18.8 10.2 33.4C11.9 48 23.4 57 36.8 55.2C50.2 53.4 57 41.2 54.8 27.2C52.6 13.2 44.8 7 32 7Z" fill="#F6D978"/>
-            <path d="M31.2 16.5C21.6 16.5 16.4 24.4 17.5 33.4C18.6 42.4 26.2 47.6 35.1 46.5C44 45.4 48.5 37.6 46.9 28.6C45.3 19.6 39.8 16.5 31.2 16.5Z" fill="#E6C04D" fill-opacity="0.6"/>
-            <path class="sensoory-logo-cutout" d="M31.5 24.5C26.8 24.5 24.2 28.4 24.8 32.8C25.4 37.2 29.2 39.8 33.6 39.2C38 38.6 40.2 34.7 39.4 30.3C38.6 25.9 35.8 24.5 31.5 24.5Z" fill="#FAF9F5"/>
+  <!-- Calm First-Paint Loading Shell (visible only while JS app hydrates; hidden for no-JS & crawlers) -->
+  <div id="sensoory-boot-shell" role="status" aria-live="polite" aria-label="Loading Sensoory">
+    <div id="sensoory-boot-skeleton" class="sbs-inner">
+      <div class="sbs-head">
+        <div class="sbs-brand">
+          <svg width="32" height="32" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 6C16.8 6 7.8 18.2 9.6 33.2C11.4 48.2 23.2 57.5 37.0 55.6C50.8 53.7 57.8 41.2 55.5 26.8C53.2 12.4 45.2 6 32 6Z" fill="#F6D978"/>
+            <path d="M31.0 16.2C21.2 16.2 15.8 24.3 17.0 33.5C18.2 42.7 26.0 48.1 35.1 46.9C44.2 45.7 48.8 37.7 47.2 28.5C45.6 19.3 39.8 16.2 31.0 16.2Z" fill="#E6C04D" fill-opacity="0.62"/>
+            <path class="sensoory-logo-cutout" d="M31.4 24.4C26.5 24.4 23.8 28.5 24.4 33.0C25.0 37.5 28.9 40.2 33.5 39.6C38.1 39.0 40.4 34.9 39.6 30.4C38.8 25.9 35.9 24.4 31.4 24.4Z" fill="#FAF9F5"/>
           </svg>
-          <span class="font-display font-extrabold text-lg text-[#222222]">Sensoory</span>
+          <span>Sensoory</span>
         </div>
-        <div class="sensoory-skeleton-bar h-8 w-24"></div>
+        <div class="sbs-bar" style="width:92px;height:32px"></div>
       </div>
-      <div class="sensoory-skeleton-card p-7 space-y-4">
-        <div class="sensoory-skeleton-bar h-7 w-3/4 max-w-md"></div>
-        <div class="sensoory-skeleton-bar h-7 w-2/3 max-w-sm"></div>
-        <div class="sensoory-skeleton-bar h-4 w-5/6 max-w-lg"></div>
-        <div class="flex gap-2 pt-2">
-          <div class="sensoory-skeleton-bar h-10 w-28"></div>
-          <div class="sensoory-skeleton-bar h-10 w-24"></div>
+      <div class="sbs-hero">
+        <div class="sbs-bar" style="width:68%;max-width:420px;height:28px;margin-bottom:12px"></div>
+        <div class="sbs-bar" style="width:54%;max-width:340px;height:28px;margin-bottom:18px"></div>
+        <div class="sbs-bar" style="width:76%;max-width:480px;height:16px;margin-bottom:24px"></div>
+        <div style="display:flex;gap:10px">
+          <div class="sbs-bar" style="width:96px;height:38px"></div>
+          <div class="sbs-bar" style="width:96px;height:38px"></div>
+          <div class="sbs-bar" style="width:96px;height:38px"></div>
         </div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div class="sensoory-skeleton-card h-52"></div>
-        <div class="sensoory-skeleton-card h-52"></div>
-        <div class="sensoory-skeleton-card h-52 hidden sm:block"></div>
+      <div class="sbs-grid">
+        <div class="sbs-card"></div>
+        <div class="sbs-card"></div>
+        <div class="sbs-card"></div>
       </div>
     </div>
+  </div>
+
+  <!-- App Root -->
+  <div id="app" class="flex-1 flex flex-col">
+    <div id="sensoory-seo-prerender"></div>
   </div>
 
   <!-- Guest Save-Taste Floating Bar Root -->
@@ -154,7 +206,7 @@
       const hidePill = (root = document.body) => {
         if (!root) return;
         root.querySelectorAll('button, a, div, span').forEach((el) => {
-          if (el.closest('#app') || el.closest('#modal-root') || el.closest('#guest-bar-root')) return;
+          if (el.closest('#app') || el.closest('#modal-root') || el.closest('#guest-bar-root') || el.closest('#sensoory-boot-shell')) return;
           const label = (el.textContent || '').replace(/[•·\s]+/g, ' ').trim();
           if (label === 'Soundscapes') {
             const target = el.closest('button, a') || el;
@@ -168,7 +220,7 @@
       new MutationObserver((mutations) => {
         for (const m of mutations) {
           m.addedNodes.forEach((node) => {
-            if (node.nodeType === 1 && !node.closest('#app') && !node.closest('#modal-root')) {
+            if (node.nodeType === 1 && !node.closest('#app') && !node.closest('#modal-root') && !node.closest('#sensoory-boot-shell')) {
               const label = (node.textContent || '').replace(/[•·\s]+/g, ' ').trim();
               if (label === 'Soundscapes') {
                 node.style.setProperty('display', 'none', 'important');
@@ -180,6 +232,6 @@
       }).observe(document.documentElement, { childList: true, subtree: true });
     })();
   </script>
-  <script src="/sensory-engine.js"></script>
+  <script defer src="/sensory-engine.js"></script>
 </body>
 </html>

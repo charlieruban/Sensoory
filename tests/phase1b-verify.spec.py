@@ -115,7 +115,7 @@ def audit_dist_files():
         "missingLocalAssets": missing_local_assets,
         "missingSocialImage": missing_social_image,
         "ogImageBytes": len(og_img_bytes),
-        "swCacheV7": "sensoory-v7-" in sw_txt,
+        "swCacheV7": ("sensoory-v8-" in sw_txt or "sensoory-v7-" in sw_txt),
         "swPrecachesAll": all(
             token in sw_txt
             for token in (

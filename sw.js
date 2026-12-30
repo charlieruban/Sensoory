@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sensoory-v7';
+const CACHE_NAME = 'sensoory-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
