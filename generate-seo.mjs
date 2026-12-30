@@ -196,12 +196,12 @@ function injectSeo(templateHtml, { title, description, canonicalUrl, ogType = 'w
     `<meta name="twitter:description" content="${esc(description)}" id="twitter-description" />`
   );
 
-  // Inject semantic HTML inside <div id="app"> for crawlers without JS.
-  // When the SPA boots, render() replaces #app immediately without changing the visual design.
+  // Inject semantic HTML inside #sensoory-seo-prerender for crawlers and no-JS visitors.
+  // JS-enabled browsers show the calm #sensoory-boot-shell until app.js renders cleanly into #app.
   if (seoBodyHtml) {
     out = out.replace(
       /<div id="app" class="flex-1 flex flex-col">[\s\S]*?<\/div>\s*<!-- Guest Save-Taste Floating Bar Root -->/,
-      `<div id="app" class="flex-1 flex flex-col">\n${seoBodyHtml}\n  </div>\n\n  <!-- Guest Save-Taste Floating Bar Root -->`
+      `<div id="app" class="flex-1 flex flex-col">\n    <div id="sensoory-seo-prerender">\n${seoBodyHtml}\n    </div>\n  </div>\n\n  <!-- Guest Save-Taste Floating Bar Root -->`
     );
   }
 
@@ -304,6 +304,7 @@ async function main() {
     .replace('href="/fonts.css"', `href="${versionedUrls.fontsCss}"`)
     .replace('href="/tailwind.min.css"', `href="${versionedUrls.tailwindCss}"`)
     .replace('href="/app.css"', `href="${versionedUrls.appCss}"`)
+    .replace('href="/app.js"', `href="${versionedUrls.appJs}"`)
     .replace('src="/app.js"', `src="${versionedUrls.appJs}"`)
     .replace('src="/icons.js"', `src="${versionedUrls.iconsJs}"`)
     .replace('href="/mobile-adaptive.css"', `href="${versionedUrls.mobileCss}"`)
@@ -358,10 +359,10 @@ async function main() {
   fs.cpSync(path.join(BUILD_ASSETS_DIR, 'vendor'), path.join(DIST_DIR, 'vendor'), { recursive: true });
 
   // Write versioned dist/sw.js so returning visitors purge old caches and pre-cache exact hashed shell, fonts & data assets
-  const swCacheName = `sensoory-v7-${buildHash}`;
+  const swCacheName = `sensoory-v8-${buildHash}`;
   const rawSw = fs.readFileSync('sw.js', 'utf8');
   const distSw = rawSw
-    .replace("const CACHE_NAME = 'sensoory-v7';", `const CACHE_NAME = '${swCacheName}';`)
+    .replace("const CACHE_NAME = 'sensoory-v8';", `const CACHE_NAME = '${swCacheName}';`)
     .replace("'/fonts.css'", `'${versionedUrls.fontsCss}'`)
     .replace("'/tailwind.min.css'", `'${versionedUrls.tailwindCss}'`)
     .replace("'/app.css'", `'${versionedUrls.appCss}'`)

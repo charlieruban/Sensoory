@@ -405,7 +405,40 @@
       seedDataLoaded = true;
     }
 
+    let bootShellDismissed = false;
+    function finishBootShell({ keepPrerender = false } = {}) {
+      if (bootShellDismissed) return;
+      bootShellDismissed = true;
+      try {
+        if (window.__sensooryBootFailsafe) {
+          clearTimeout(window.__sensooryBootFailsafe);
+          window.__sensooryBootFailsafe = null;
+        }
+      } catch (e) {}
+      const root = document.documentElement;
+      root.classList.remove('sensoory-js-booting');
+      root.classList.add('sensoory-app-ready');
+      if (keepPrerender) {
+        const pre = document.getElementById('sensoory-seo-prerender');
+        if (pre) pre.removeAttribute('aria-hidden');
+      }
+      const shell = document.getElementById('sensoory-boot-shell');
+      if (shell) {
+        const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        if (reduced) {
+          shell.remove();
+        } else {
+          shell.classList.add('sensoory-boot-fade-out');
+          shell.setAttribute('aria-hidden', 'true');
+          setTimeout(() => {
+            if (shell.parentNode) shell.remove();
+          }, 240);
+        }
+      }
+    }
+
     function renderDataLoadError(err) {
+      finishBootShell({ keepPrerender: true });
       const appEl = document.getElementById('app');
       if (!appEl) return;
       const existing = document.getElementById('sensoory-data-retry-banner');
@@ -12173,6 +12206,7 @@
       renderGuestSaveBar();
       lucide.createIcons();
       hideNativeSplash();
+      finishBootShell();
       initScrollReveal();
       if (state.route === 'blog-detail') {
         syncStoryAudioUi();
