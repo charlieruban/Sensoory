@@ -196,10 +196,10 @@ def make_route_handler(forbidden_requests, simulate_before_flash=False):
 
 def wait_hydrated(page):
     page.wait_for_function(
-        "() => document.documentElement.classList.contains('sensoory-app-ready') && window.Sensoory && document.querySelector('header') && document.querySelectorAll('i[data-lucide]').length === 0",
+        "() => document.documentElement.classList.contains('sensoory-app-ready') && !document.getElementById('sensoory-boot-shell') && window.Sensoory && document.querySelector('header') && document.querySelectorAll('i[data-lucide]').length === 0",
         timeout=20000,
     )
-    page.wait_for_timeout(320)
+    page.wait_for_timeout(120)
 
 
 def main():
