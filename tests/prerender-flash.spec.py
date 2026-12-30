@@ -2,35 +2,25 @@
 """
 Sensoory Prerender Flash Elimination Verification & Cold-Load Capture Suite.
 
-Verifies against real compiled dist/ output:
-1. Build, SEO, Analytics & Service Worker v8 Integrity:
-   - Inline critical CSS, #sensoory-boot-shell, #sensoory-seo-prerender,
-     modulepreload for app.js, deferred icons.js, og:image & twitter:image
-     present across all generated HTML pages
-   - Service worker upgraded to sensoory-v8-
-   - 51 trailing-slash sitemap URLs, GA G-53KVQR4SPR once, 0 GTM, 0 noindex, 0 CDN leaks
-2. Cold-Load & Slow-4G Zero-Flash Proof:
-   - Captures real BEFORE (simulated pre-fix plain SEO flash) vs AFTER (calm Sensoory
-     boot shell -> smooth fade to designed app) screenshots & animated GIFs
-   - Asserts #sensoory-seo-prerender is never visually painted during JS boot
-   - Asserts #sensoory-boot-shell and #sensoory-seo-prerender are both cleanly removed
-     after hydration (zero duplicate DOM for screen readers)
-3. No-JS / Crawler Accessibility Verification:
-   - With JavaScript disabled, #sensoory-boot-shell stays hidden and #sensoory-seo-prerender
-     is fully visible and readable on homepage, Experiences, Stories, and Country pages
-4. Multi-Route & Multi-Width Regression Matrix:
-   - Direct loads on Homepage, Experiences, Discover, Calendar, Lists, FAQ/Contact,
-     Stories, Experience detail, Country page, plus SPA Profile, Back button, Refresh
-   - Widths 360, 390, 430, 768, 1440px: zero overflow, zero overlap, zero truncation,
-     feeling chip animation, page transitions, search, Sign-In modal, Plus sheet
+Verifies against real compiled dist/ output using a deterministic gated
+ThreadingHTTPServer so mid-boot frames under Slow 4G are captured without
+timing flakes:
+1. Build, SEO, Analytics & Service Worker v8 Integrity
+2. Real BEFORE (simulated pre-fix plain SEO flash) vs AFTER (calm Sensoory
+   boot shell -> smooth fade to designed app) screenshots & animated GIFs
+3. No-JS / Crawler Accessibility Verification (javascript_enabled=False)
+4. Multi-Route Direct Load Matrix & 360/390/430/768/1440px Responsive Checks
 """
 
+import functools
+import http.server
 import io
 import json
 import os
 import re
-import subprocess
+import socketserver
 import sys
+import threading
 import time
 import zlib
 from playwright.sync_api import sync_playwright
@@ -164,7 +154,29 @@ def save_gif(frames_png_bytes, out_path, durations_ms, max_width=760):
     return True
 
 
-def make_route_handler(forbidden_requests, delay_app_js_ms=0, simulate_before_flash=False):
+def start_gated_server(gate_event):
+    class GatedHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format, *args):
+            return
+
+        def do_GET(self):
+            if self.path.startswith("/app.js"):
+                gate_event.wait(timeout=8.0)
+            super().do_GET()
+
+    handler = functools.partial(GatedHandler, directory=DIST_DIR)
+
+    class ReusableThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    srv = ReusableThreadingHTTPServer(("127.0.0.1", PORT), handler)
+    th = threading.Thread(target=srv.serve_forever, daemon=True)
+    th.start()
+    return srv
+
+
+def make_route_handler(forbidden_requests, simulate_before_flash=False):
     def handle(route):
         url = route.request.url
         if any(pat in url for pat in FORBIDDEN_CDNS):
@@ -174,13 +186,10 @@ def make_route_handler(forbidden_requests, delay_app_js_ms=0, simulate_before_fl
             return route.abort("internetdisconnected")
         if simulate_before_flash and (url == f"{BASE}/" or url == f"{BASE}/index.html"):
             raw = open(os.path.join(DIST_DIR, "index.html"), "r", encoding="utf-8").read()
-            # Simulate exact pre-fix HTML: no critical CSS, no boot shell, plain SEO visible
             old_html = re.sub(r'<style id="sensoory-critical-css">[\s\S]*?</style>', '', raw)
             old_html = old_html.replace("root.classList.add('sensoory-js-booting');", "")
             old_html = re.sub(r'<div id="sensoory-boot-shell"[\s\S]*?<!-- App Root -->', '<!-- App Root -->', old_html)
             return route.fulfill(status=200, content_type="text/html; charset=utf-8", body=old_html)
-        if delay_app_js_ms > 0 and ("/app.js" in url or "/data/" in url):
-            time.sleep(delay_app_js_ms / 1000.0)
         return route.continue_()
     return handle
 
@@ -198,12 +207,10 @@ def main():
     audit = audit_dist()
     sample_exp_path = find_sample_experience_path()
 
-    srv = subprocess.Popen(
-        [sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1", "--directory", DIST_DIR],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    time.sleep(0.8)
+    app_js_gate = threading.Event()
+    app_js_gate.set()
+    srv = start_gated_server(app_js_gate)
+    time.sleep(0.3)
 
     errors = []
     forbidden_requests = []
@@ -223,27 +230,31 @@ def main():
         with sync_playwright() as p:
             browser = launch_browser(p)
 
-            # 1. BEFORE capture (simulates exact old flashing plain SEO text at t=150ms before app.js finishes)
+            # 1. BEFORE capture (exact old flashing plain SEO text while app.js is in flight)
             for label, w, h in [("desktop-1440", 1440, 900), ("mobile-390", 390, 844)]:
+                app_js_gate.clear()
                 ctx = browser.new_context(viewport={"width": w, "height": h})
-                ctx.route("**/*", make_route_handler(forbidden_requests, delay_app_js_ms=900, simulate_before_flash=True))
+                ctx.route("**/*", make_route_handler(forbidden_requests, simulate_before_flash=True))
                 page = ctx.new_page()
                 page.goto(f"{BASE}/", wait_until="commit", timeout=20000)
-                page.wait_for_timeout(250)
+                page.wait_for_selector("#sensoory-seo-prerender h1", state="attached", timeout=10000)
+                page.wait_for_timeout(200)
                 fn = f"before-cold-load-{label}.png"
                 page.screenshot(path=os.path.join(OUT_DIR, fn))
                 report["captures"].append(fn)
+                app_js_gate.set()
                 ctx.close()
 
-            # 2. AFTER cold-load Slow-4G proof (app.js delayed 750ms): verify calm boot shell -> smooth fade to app
+            # 2. AFTER cold-load Slow-4G proof (app.js gated -> inspect calm boot shell -> release -> smooth fade to app)
             for label, w, h in [("desktop-1440", 1440, 900), ("mobile-390", 390, 844)]:
+                app_js_gate.clear()
                 ctx = browser.new_context(viewport={"width": w, "height": h})
-                ctx.route("**/*", make_route_handler(forbidden_requests, delay_app_js_ms=750, simulate_before_flash=False))
+                ctx.route("**/*", make_route_handler(forbidden_requests, simulate_before_flash=False))
                 page = ctx.new_page()
                 page.on("pageerror", lambda e, lb=label: errors.append(f"cold-{lb}: {e}"))
                 page.goto(f"{BASE}/", wait_until="commit", timeout=20000)
                 page.wait_for_selector("#sensoory-boot-shell", state="attached", timeout=10000)
-                page.wait_for_timeout(160)
+                page.wait_for_timeout(180)
 
                 mid_boot = page.evaluate("""() => {
                     const shell = document.getElementById('sensoory-boot-shell');
@@ -269,6 +280,8 @@ def main():
                     bf.write(boot_png)
                 report["captures"].append(boot_fn)
 
+                # Release app.js and verify smooth hydration + clean removal of boot shell & prerender DOM
+                app_js_gate.set()
                 wait_hydrated(page)
                 post_boot = page.evaluate("""() => ({
                     appReadyClass: document.documentElement.classList.contains('sensoory-app-ready'),
@@ -296,6 +309,7 @@ def main():
                 ctx.close()
 
             # 3. No-JS / Crawler Verification (javascript_enabled=False)
+            app_js_gate.set()
             for rpath in ["/", "/experiences/", "/blog/", "/countries/japan/"]:
                 ctx_nojs = browser.new_context(viewport={"width": 1280, "height": 840}, java_script_enabled=False)
                 ctx_nojs.route("**/*", make_route_handler(forbidden_requests))
@@ -329,16 +343,21 @@ def main():
                 sample_exp_path,
             ]
             ctx_r = browser.new_context(viewport={"width": 1440, "height": 900})
-            ctx_r.route("**/*", make_route_handler(forbidden_requests, delay_app_js_ms=220))
+            ctx_r.route("**/*", make_route_handler(forbidden_requests))
             pr = ctx_r.new_page()
             pr.on("pageerror", lambda e: errors.append(f"routes: {e}"))
             for rpath in direct_routes:
+                app_js_gate.clear()
                 pr.goto(f"{BASE}{rpath}", wait_until="commit", timeout=20000)
                 pr.wait_for_selector("#sensoory-boot-shell", state="attached", timeout=10000)
+                pr.wait_for_timeout(80)
                 pre_hidden_mid = pr.evaluate("""() => {
                     const pre = document.getElementById('sensoory-seo-prerender');
-                    return !pre || getComputedStyle(pre).display === 'none' || pre.getBoundingClientRect().height === 0;
+                    const shell = document.getElementById('sensoory-boot-shell');
+                    return (!pre || getComputedStyle(pre).display === 'none' || pre.getBoundingClientRect().height === 0)
+                        && (!!shell && getComputedStyle(shell).display !== 'none');
                 }""")
+                app_js_gate.set()
                 assert pre_hidden_mid is True, f"Prerender flash on direct route {rpath}"
                 wait_hydrated(pr)
                 done_info = pr.evaluate("""() => ({
@@ -437,7 +456,9 @@ def main():
 
             browser.close()
     finally:
-        srv.terminate()
+        app_js_gate.set()
+        srv.shutdown()
+        srv.server_close()
 
     assert len(forbidden_requests) == 0, f"Forbidden CDN requests: {forbidden_requests}"
     assert len(errors) == 0, f"Runtime JS errors: {errors}"
